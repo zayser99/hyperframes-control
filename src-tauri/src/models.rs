@@ -1,0 +1,344 @@
+//! Shared DTOs and error types exchanged between the Rust backend and the frontend.
+//!
+//! Every struct here is serialized in camelCase so the TypeScript mirrors in
+//! `src/types/index.ts` can use idiomatic field names.
+
+use serde::{Deserialize, Serialize};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+// ---------------------------------------------------------------------------
+// Errors
+// ---------------------------------------------------------------------------
+
+/// Typed, serializable error returned by every IPC command.
+///
+/// Serialized as `{ "kind": "...", "message": "..." }`.
+#[derive(Debug, thiserror::Error, Serialize)]
+#[serde(tag = "kind", content = "message", rename_all = "camelCase")]
+pub enum AppError {
+    #[error("I/O error: {0}")]
+    Io(String),
+    #[error("Serialization error: {0}")]
+    Serialization(String),
+    #[error("Project not found: {0}")]
+    ProjectNotFound(String),
+    #[error("Invalid path: {0}")]
+    InvalidPath(String),
+    #[error("Invalid input: {0}")]
+    InvalidInput(String),
+    #[error("HyperFrames CLI not found: {0}")]
+    CliNotFound(String),
+    #[error("Process error: {0}")]
+    Process(String),
+    #[error("Invalid state: {0}")]
+    InvalidState(String),
+}
+
+impl From<std::io::Error> for AppError {
+    fn from(err: std::io::Error) -> Self {
+        AppError::Io(err.to_string())
+    }
+}
+
+impl From<serde_json::Error> for AppError {
+    fn from(err: serde_json::Error) -> Self {
+        AppError::Serialization(err.to_string())
+    }
+}
+
+pub type AppResult<T> = Result<T, AppError>;
+
+// ---------------------------------------------------------------------------
+// Projects & settings (persisted)
+// ---------------------------------------------------------------------------
+
+/// A HyperFrames project directory registered in the app.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Project {
+    pub id: String,
+    pub name: String,
+    /// Absolute, canonicalized path to the project directory.
+    pub path: String,
+    #[serde(default)]
+    pub preferred_port: Option<u16>,
+    #[serde(default)]
+    pub last_used_at: Option<u64>,
+    #[serde(default)]
+    pub created_at: u64,
+}
+
+/// Project as returned to the frontend, enriched with live filesystem facts.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectView {
+    #[serde(flatten)]
+    pub project: Project,
+    /// Whether the directory still exists on disk.
+    pub exists: bool,
+    /// Whether the directory looks like a HyperFrames project
+    /// (contains `index.html` or `hyperframes.json`).
+    pub looks_like_project: bool,
+}
+
+/// User-editable application settings.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AppSettings {
+    /// Absolute path to a `hyperframes` executable; overrides PATH discovery.
+    pub cli_path_override: Option<String>,
+    /// Extra directory (containing `node`) prepended to PATH for spawned processes.
+    pub node_bin_dir_override: Option<String>,
+    /// When no `hyperframes` binary is found, run it through `npx --yes hyperframes@latest`.
+    pub allow_npx_fallback: bool,
+    /// Open Studio in the default browser when a preview starts.
+    pub open_browser_on_preview: bool,
+    /// Last selected project, restored on startup.
+    pub active_project_id: Option<String>,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            cli_path_override: None,
+            node_bin_dir_override: None,
+            allow_npx_fallback: true,
+            open_browser_on_preview: false,
+            active_project_id: None,
+        }
+    }
+}
+
+/// Root document written to `<app_config_dir>/config.json`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PersistedConfig {
+    pub schema_version: u32,
+    pub settings: AppSettings,
+    pub projects: Vec<Project>,
+}
+
+impl Default for PersistedConfig {
+    fn default() -> Self {
+        Self {
+            schema_version: 1,
+            settings: AppSettings::default(),
+            projects: Vec::new(),
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Environment & CLI discovery
+// ---------------------------------------------------------------------------
+
+/// Where the effective PATH came from.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum PathSource {
+    /// Queried from the user's login shell (macOS / Linux).
+    #[cfg_attr(windows, allow(dead_code))]
+    LoginShell,
+    /// Read from the user + system environment in the registry (Windows).
+    #[cfg_attr(not(windows), allow(dead_code))]
+    Registry,
+    /// The shell query failed; only the inherited PATH plus well-known dirs is used.
+    Inherited,
+}
+
+/// How the `hyperframes` CLI is launched.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum CliLaunchKind {
+    /// Run the `hyperframes` executable directly.
+    Direct,
+    /// Run through `npx --yes hyperframes@latest`.
+    Npx,
+}
+
+/// Why this particular CLI was picked.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum CliSource {
+    Override,
+    Path,
+    NpxFallback,
+}
+
+/// A resolved, ready-to-spawn CLI invocation.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CliResolution {
+    pub kind: CliLaunchKind,
+    pub source: CliSource,
+    /// Absolute path of the program to execute.
+    pub program: String,
+    /// Arguments placed before the HyperFrames subcommand (e.g. `--yes hyperframes@latest`).
+    pub prefix_args: Vec<String>,
+}
+
+/// Snapshot of the resolved environment, shown in Settings.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EnvironmentInfo {
+    pub platform: String,
+    pub path_source: PathSource,
+    /// Effective PATH entries used for spawned processes, in order.
+    pub path_entries: Vec<String>,
+    pub node_path: Option<String>,
+    pub cli: Option<CliResolution>,
+    /// Error message when the CLI could not be resolved.
+    pub cli_error: Option<String>,
+}
+
+/// Result of the Settings "Test CLI" action.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CliTestResult {
+    pub ok: bool,
+    pub cli: Option<CliResolution>,
+    pub version: Option<String>,
+    pub node_path: Option<String>,
+    pub node_version: Option<String>,
+    /// Non-fatal problems (e.g. a Node.js version older than the CLI requires).
+    pub warnings: Vec<String>,
+    pub error: Option<String>,
+    pub duration_ms: u64,
+}
+
+// ---------------------------------------------------------------------------
+// Managed processes
+// ---------------------------------------------------------------------------
+
+/// The HyperFrames subcommands managed by the app.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "camelCase")]
+pub enum ProcessKind {
+    Preview,
+    Check,
+    Render,
+}
+
+impl ProcessKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            ProcessKind::Preview => "preview",
+            ProcessKind::Check => "check",
+            ProcessKind::Render => "render",
+        }
+    }
+}
+
+/// Lifecycle state of one managed process slot (project + kind).
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum ProcessStatus {
+    Idle,
+    Starting,
+    Running,
+    Stopping,
+    Error,
+}
+
+impl ProcessStatus {
+    /// Whether a process is alive (or about to be) in this slot.
+    pub fn is_busy(self) -> bool {
+        matches!(
+            self,
+            ProcessStatus::Starting | ProcessStatus::Running | ProcessStatus::Stopping
+        )
+    }
+}
+
+/// Origin of a log line.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum LogStream {
+    Stdout,
+    Stderr,
+    /// Messages written by the app itself (command line, exit code, ...).
+    System,
+}
+
+/// One line of process output, ANSI-stripped. Emitted in batches on `process-log`.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LogLine {
+    /// Monotonic sequence number across the whole app (stable React key, merge order).
+    pub seq: u64,
+    pub project_id: String,
+    pub kind: ProcessKind,
+    pub stream: LogStream,
+    pub text: String,
+    /// UNIX time in milliseconds.
+    pub ts: u64,
+    /// The line ended with a bare `\r` (progress bar): the next line on the same
+    /// stream replaces it.
+    pub transient: bool,
+}
+
+/// Final result of a finished run.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum RunResult {
+    Success,
+    Failure,
+    Cancelled,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunOutcome {
+    pub result: RunResult,
+    pub exit_code: Option<i32>,
+    pub finished_at: u64,
+    pub duration_ms: u64,
+    /// Render only: the output file written on success.
+    pub output_path: Option<String>,
+}
+
+/// State of one process slot. Emitted on `process-status` whenever it changes.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProcessSnapshot {
+    pub project_id: String,
+    pub kind: ProcessKind,
+    pub status: ProcessStatus,
+    pub pid: Option<u32>,
+    /// Preview only: the detected local Studio URL.
+    pub url: Option<String>,
+    pub started_at: Option<u64>,
+    /// Human-readable command line of the current / last run.
+    pub command: Option<String>,
+    /// Error description when `status` is `error`.
+    pub message: Option<String>,
+    pub last_outcome: Option<RunOutcome>,
+}
+
+impl ProcessSnapshot {
+    pub fn idle(project_id: &str, kind: ProcessKind) -> Self {
+        Self {
+            project_id: project_id.to_string(),
+            kind,
+            status: ProcessStatus::Idle,
+            pid: None,
+            url: None,
+            started_at: None,
+            command: None,
+            message: None,
+            last_outcome: None,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/// Current UNIX time in milliseconds (0 if the clock is before the epoch).
+pub fn now_millis() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or_default()
+}

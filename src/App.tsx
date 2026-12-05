@@ -1,50 +1,171 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
-import "./App.css";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { AlertTriangle, FolderOpen, FolderPlus } from "lucide-react";
+import { ControlBar } from "./components/ControlBar";
+import { LogConsole } from "./components/LogConsole";
+import { Sidebar } from "./components/Sidebar";
+import { SettingsModal } from "./components/SettingsModal";
+import { Toaster } from "./components/Toaster";
+import {
+  aggregateStatus,
+  useAllProcesses,
+  useProcessEvents,
+  useProjectLogs,
+  useProjectProcesses,
+} from "./hooks/useProcessEvents";
+import { useProjects } from "./hooks/useProjects";
+import type { ProcessStatus, ProjectView } from "./types";
+
+/** Default port of `hyperframes preview` (from `hyperframes preview --help`). */
+const DEFAULT_PREVIEW_PORT = 3002;
 
 function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+  useProcessEvents();
+  const projects = useProjects();
+  const allProcesses = useAllProcesses();
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
-  }
+  const statuses = useMemo(() => {
+    const result: Record<string, ProcessStatus> = {};
+    for (const [projectId, processes] of Object.entries(allProcesses)) {
+      result[projectId] = aggregateStatus(processes);
+    }
+    return result;
+  }, [allProcesses]);
 
   return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
+    <div className="flex h-full">
+      <Sidebar
+        projects={projects.projects}
+        statuses={statuses}
+        activeProjectId={projects.activeProject?.id ?? null}
+        loading={projects.loading}
+        onSelect={(id) => void projects.selectProject(id)}
+        onAdd={() => void projects.addProjectFromPicker()}
+        onRename={projects.renameProject}
+        onRemove={(id) => void projects.removeProject(id)}
+        onReveal={(id) => void projects.revealProject(id)}
+        onOpenSettings={() => setSettingsOpen(true)}
+      />
 
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
+      <main className="flex min-w-0 flex-1 flex-col">
+        {projects.activeProject ? (
+          <ProjectWorkspace
+            project={projects.activeProject}
+            onReveal={() => void projects.revealProject(projects.activeProject!.id)}
+            onSetPort={(port) => projects.setProjectPort(projects.activeProject!.id, port)}
+          />
+        ) : (
+          <EmptyWorkspace loading={projects.loading} onAdd={() => void projects.addProjectFromPicker()} />
+        )}
+      </main>
 
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <Toaster />
+    </div>
+  );
+}
+
+function EmptyWorkspace({ loading, onAdd }: { loading: boolean; onAdd: () => void }) {
+  if (loading) return null;
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
+      <p className="text-sm text-zinc-400">Add a HyperFrames project folder to get started.</p>
+      <button
+        type="button"
+        onClick={onAdd}
+        className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-emerald-500"
       >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
-        />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
-    </main>
+        <FolderPlus className="size-4" /> Add project
+      </button>
+    </div>
+  );
+}
+
+function ProjectWorkspace({
+  project,
+  onReveal,
+  onSetPort,
+}: {
+  project: ProjectView;
+  onReveal: () => void;
+  onSetPort: (port: number | null) => Promise<boolean>;
+}) {
+  const processes = useProjectProcesses(project.id);
+  const logs = useProjectLogs(project.id);
+  return (
+    <>
+      <header className="flex items-start justify-between gap-4 border-b border-zinc-800/80 px-6 py-4">
+        <div className="min-w-0">
+          <h1 className="truncate text-lg font-semibold text-zinc-50">{project.name}</h1>
+          <button
+            type="button"
+            onClick={onReveal}
+            title="Open folder"
+            className="selectable mt-0.5 inline-flex max-w-full items-center gap-1.5 truncate font-mono text-xs text-zinc-500 hover:text-zinc-300"
+          >
+            <FolderOpen className="size-3.5 shrink-0" />
+            <span className="truncate">{project.path}</span>
+          </button>
+        </div>
+        <PortField key={project.id} value={project.preferredPort} onSave={onSetPort} />
+      </header>
+
+      {!project.exists && (
+        <Banner>This folder no longer exists on disk. Remove it or restore the directory.</Banner>
+      )}
+      {project.exists && !project.looksLikeProject && (
+        <Banner>No index.html or hyperframes.json found here; HyperFrames commands may fail.</Banner>
+      )}
+
+      <ControlBar project={project} processes={processes} />
+      <LogConsole projectId={project.id} logs={logs} />
+    </>
+  );
+}
+
+function PortField({
+  value,
+  onSave,
+}: {
+  value: number | null;
+  onSave: (port: number | null) => Promise<boolean>;
+}) {
+  const [draft, setDraft] = useState(value?.toString() ?? "");
+  useEffect(() => setDraft(value?.toString() ?? ""), [value]);
+
+  const commit = async () => {
+    const trimmed = draft.trim();
+    const port = trimmed === "" ? null : Number(trimmed);
+    if (port === value) return;
+    if (port !== null && (!Number.isInteger(port) || port < 1024 || port > 65535)) {
+      setDraft(value?.toString() ?? "");
+      return;
+    }
+    if (!(await onSave(port))) setDraft(value?.toString() ?? "");
+  };
+
+  return (
+    <label className="flex shrink-0 items-center gap-2 text-xs text-zinc-500">
+      Port
+      <input
+        value={draft}
+        inputMode="numeric"
+        placeholder={String(DEFAULT_PREVIEW_PORT)}
+        onChange={(event) => setDraft(event.target.value.replace(/[^0-9]/g, ""))}
+        onBlur={() => void commit()}
+        onKeyDown={(event) => event.key === "Enter" && (event.target as HTMLInputElement).blur()}
+        className="w-20 rounded-md border border-zinc-800 bg-zinc-950 px-2 py-1 font-mono text-zinc-200 outline-none placeholder:text-zinc-600 focus:border-emerald-600"
+      />
+    </label>
+  );
+}
+
+function Banner({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-2 border-b border-amber-900/50 bg-amber-950/30 px-6 py-2 text-xs text-amber-300">
+      <AlertTriangle className="size-3.5 shrink-0" />
+      {children}
+    </div>
   );
 }
 

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "hyperframes-control",
+  "productName": "HyperFrames Control",
   "version": "0.1.0",
-  "identifier": "hyperframes-control",
+  "identifier": "com.hyperframescontrol.app",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -12,9 +12,13 @@
   "app": {
     "windows": [
       {
-        "title": "hyperframes-control",
-        "width": 800,
-        "height": 600
+        "label": "main",
+        "title": "HyperFrames Control",
+        "width": 1200,
+        "height": 780,
+        "minWidth": 900,
+        "minHeight": 600,
+        "theme": "Dark"
       }
     ],
     "security": {
