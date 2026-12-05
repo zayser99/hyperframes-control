@@ -6,8 +6,10 @@
 use crate::env_resolver::{self, EnvResolver};
 use crate::models::{
     AppError, AppResult, AppSettings, CliResolution, CliTestResult, EnvironmentInfo,
-    ProcessKind, ProcessSnapshot, ProjectView,
+    OrphanKillReport, OrphanProcess, OrphanTarget, ProcessKind, ProcessSnapshot, ProjectView,
+    RenderOptions,
 };
+use crate::orphan_scanner;
 use crate::process_manager::{self, ProcessManager, StartRequest};
 use crate::storage::Storage;
 use std::path::PathBuf;
@@ -208,4 +210,144 @@ pub fn open_preview_url(url: String, app: AppHandle) -> AppResult<()> {
     app.opener()
         .open_url(&url, None::<&str>)
         .map_err(|err| AppError::Io(err.to_string()))
+}
+
+/// Runs `hyperframes check` (lint, runtime, layout, motion and contrast) on demand.
+/// Pass / fail comes from the exit code.
+#[tauri::command]
+pub async fn start_check(
+    project_id: String,
+    env: State<'_, EnvResolver>,
+    storage: State<'_, Storage>,
+    manager: State<'_, ProcessManager>,
+) -> AppResult<ProcessSnapshot> {
+    let project = storage.project(&project_id)?;
+    let (_, path_entries, cli) = prepare_cli(&env, &storage).await?;
+    let _ = storage.touch_project(&project_id);
+    let manager = manager.inner().clone();
+    manager
+        .start(StartRequest {
+            project,
+            kind: ProcessKind::Check,
+            args: vec!["check".into()],
+            cli,
+            path_entries,
+            open_url_on_detect: false,
+            output_path: None,
+        })
+        .await
+}
+
+/// Starts `hyperframes render` into `<project>/renders/`. Cancel with `stop_process`.
+#[tauri::command]
+pub async fn start_render(
+    project_id: String,
+    options: RenderOptions,
+    env: State<'_, EnvResolver>,
+    storage: State<'_, Storage>,
+    manager: State<'_, ProcessManager>,
+) -> AppResult<ProcessSnapshot> {
+    let project = storage.project(&project_id)?;
+    let (_, path_entries, cli) = prepare_cli(&env, &storage).await?;
+    let output = process_manager::default_render_output(&project.path, options.format.as_arg());
+    if let Some(dir) = output.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let output = output.to_string_lossy().into_owned();
+    let _ = storage.touch_project(&project_id);
+    let manager = manager.inner().clone();
+    manager
+        .start(StartRequest {
+            project,
+            kind: ProcessKind::Render,
+            args: process_manager::render_args(&options, &output),
+            cli,
+            path_entries,
+            open_url_on_detect: false,
+            output_path: Some(output),
+        })
+        .await
+}
+
+/// Reveals a finished render in Finder / File Explorer. Only paths produced by a
+/// successful managed render are accepted.
+#[tauri::command]
+pub fn reveal_render_output(
+    path: String,
+    app: AppHandle,
+    manager: State<'_, ProcessManager>,
+) -> AppResult<()> {
+    let known = manager.snapshots().iter().any(|snapshot| {
+        snapshot
+            .last_outcome
+            .as_ref()
+            .and_then(|outcome| outcome.output_path.as_deref())
+            == Some(path.as_str())
+    });
+    if !known {
+        return Err(AppError::InvalidInput(format!("not a known render output: {path}")));
+    }
+    let target = std::path::Path::new(&path);
+    if target.exists() {
+        app.opener()
+            .reveal_item_in_dir(target)
+            .map_err(|err| AppError::Io(err.to_string()))
+    } else {
+        // Some formats (png-sequence, hls) write a folder; fall back to the parent.
+        let parent = target
+            .parent()
+            .ok_or_else(|| AppError::InvalidPath(format!("output not found: {path}")))?;
+        app.opener()
+            .open_path(parent.to_string_lossy(), None::<&str>)
+            .map_err(|err| AppError::Io(err.to_string()))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Orphan processes
+// ---------------------------------------------------------------------------
+
+/// Lists `hyperframes` process trees that are not managed by this app.
+#[tauri::command]
+pub async fn scan_orphans(
+    storage: State<'_, Storage>,
+    manager: State<'_, ProcessManager>,
+) -> AppResult<Vec<OrphanProcess>> {
+    let projects: Vec<_> = storage.list_projects().into_iter().map(|v| v.project).collect();
+    let managed = manager.managed_pids();
+    tokio::task::spawn_blocking(move || orphan_scanner::scan(&projects, &managed))
+        .await
+        .map_err(|err| AppError::Process(format!("scan failed: {err}")))
+}
+
+/// Kills the given orphan trees (each re-validated against a fresh scan).
+#[tauri::command]
+pub async fn kill_orphans(
+    targets: Vec<OrphanTarget>,
+    storage: State<'_, Storage>,
+    manager: State<'_, ProcessManager>,
+) -> AppResult<OrphanKillReport> {
+    let projects: Vec<_> = storage.list_projects().into_iter().map(|v| v.project).collect();
+    let managed = manager.managed_pids();
+    Ok(orphan_scanner::kill(targets, projects, managed).await)
+}
+
+/// Kills every orphan tree found by a fresh scan.
+#[tauri::command]
+pub async fn kill_all_orphans(
+    storage: State<'_, Storage>,
+    manager: State<'_, ProcessManager>,
+) -> AppResult<OrphanKillReport> {
+    let projects: Vec<_> = storage.list_projects().into_iter().map(|v| v.project).collect();
+    let managed = manager.managed_pids();
+    let scan_projects = projects.clone();
+    let scan_managed = managed.clone();
+    let current = tokio::task::spawn_blocking(move || orphan_scanner::scan(&scan_projects, &scan_managed))
+        .await
+        .map_err(|err| AppError::Process(format!("scan failed: {err}")))?;
+    let targets = current
+        .iter()
+        .map(|o| OrphanTarget { pid: o.pid, start_time: o.start_time })
+        .collect();
+    Ok(orphan_scanner::kill(targets, projects, managed).await)
 }

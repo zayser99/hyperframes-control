@@ -297,6 +297,9 @@ impl ProcessManager {
             slot.snapshot.pid = None;
             slot.snapshot.command = Some(command_line.clone());
             slot.snapshot.started_at = Some(now_millis());
+            slot.snapshot.output_path = request.output_path.clone();
+            slot.snapshot.progress = (kind == ProcessKind::Render).then_some(0.0);
+            slot.snapshot.stage = None;
             self.emit_status(&slot.snapshot);
         }
 
@@ -387,21 +390,22 @@ impl ProcessManager {
             let status = child.wait().await;
             let _ = exited_tx.send(true);
 
-            // Collect the last lines from the readers, without hanging on pipes
-            // that orphaned descendants may still hold open.
-            let mut last_stderr = None;
-            let mut last_stdout = None;
-            for (task, target) in [(stderr_task, &mut last_stderr), (stdout_task, &mut last_stdout)] {
-                if let Some(mut task) = task {
-                    match tokio::time::timeout(READER_DRAIN_TIMEOUT, &mut task).await {
-                        Ok(Ok(summary)) => *target = summary,
-                        _ => task.abort(),
-                    }
+            // Collect the readers' summaries, without hanging on pipes that
+            // orphaned descendants may still hold open.
+            let mut summaries = Vec::with_capacity(2);
+            for task in [stderr_task, stdout_task].into_iter().flatten() {
+                let mut task = task;
+                match tokio::time::timeout(READER_DRAIN_TIMEOUT, &mut task).await {
+                    Ok(Ok(summary)) => summaries.push(summary),
+                    _ => task.abort(),
                 }
             }
-            manager
-                .finish_run(key, run_id, status, last_stderr.or(last_stdout))
-                .await;
+            // Prefer an explicit error line (`✗ ...`, `Error: ...`), stderr first.
+            let reason = summaries
+                .iter()
+                .find_map(|s| s.error_line.clone())
+                .or_else(|| summaries.iter().find_map(|s| s.last_line.clone()));
+            manager.finish_run(key, run_id, status, reason).await;
         });
 
         Ok(snapshot)
@@ -445,6 +449,9 @@ impl ProcessManager {
             slot.run = None;
             slot.snapshot.status = ProcessStatus::Error;
             slot.snapshot.pid = None;
+            slot.snapshot.progress = None;
+            slot.snapshot.stage = None;
+            slot.snapshot.output_path = None;
             slot.snapshot.message = Some(message);
             self.emit_status(&slot.snapshot);
         }
@@ -484,6 +491,29 @@ impl ProcessManager {
         }
     }
 
+    fn on_progress(&self, key: &SlotKey, run_id: u64, progress: RenderProgress) {
+        let mut slots = self.slots();
+        let Some(slot) = slots.get_mut(key) else { return };
+        let Some(run) = slot.run.as_ref() else { return };
+        if run.run_id != run_id || run.stop_requested {
+            return;
+        }
+        let pct = progress.pct.clamp(0.0, 100.0);
+        let pct_changed = slot
+            .snapshot
+            .progress
+            .is_none_or(|current| (current - pct).abs() >= 0.5);
+        let stage_changed = progress.stage.is_some() && progress.stage != slot.snapshot.stage;
+        if !pct_changed && !stage_changed {
+            return;
+        }
+        slot.snapshot.progress = Some(pct);
+        if progress.stage.is_some() {
+            slot.snapshot.stage = progress.stage;
+        }
+        self.emit_status(&slot.snapshot);
+    }
+
     async fn finish_run(
         &self,
         key: SlotKey,
@@ -513,6 +543,9 @@ impl ProcessManager {
 
             slot.snapshot.pid = None;
             slot.snapshot.url = None;
+            slot.snapshot.progress = None;
+            slot.snapshot.stage = None;
+            slot.snapshot.output_path = None;
             slot.snapshot.last_outcome = Some(RunOutcome {
                 result,
                 exit_code,
@@ -704,19 +737,36 @@ impl LineSplitter {
     }
 }
 
-/// Reads one output stream until EOF; returns the last non-empty line.
+/// What a stream reader remembers for the final status message.
+#[derive(Debug, Default)]
+struct ReaderSummary {
+    last_line: Option<String>,
+    /// First line that looks like an error report (`✗ ...`, `Error: ...`).
+    error_line: Option<String>,
+}
+
+fn is_error_line(line: &str) -> bool {
+    let line = line.trim_start();
+    line.starts_with('✗')
+        || line.starts_with("Error")
+        || line.starts_with("error:")
+        || line.starts_with("ERR!")
+}
+
+/// Reads one output stream until EOF.
 async fn read_stream<R: AsyncRead + Unpin>(
     manager: ProcessManager,
     key: SlotKey,
     run_id: u64,
     stream: LogStream,
     mut reader: R,
-) -> Option<String> {
+) -> ReaderSummary {
     let mut splitter = LineSplitter::default();
     let mut chunk = vec![0u8; 8192];
     let mut pending: Vec<(String, bool)> = Vec::new();
-    let mut last_line = None;
+    let mut summary = ReaderSummary::default();
     let detect_urls = key.kind == ProcessKind::Preview;
+    let parse_progress = key.kind == ProcessKind::Render;
 
     loop {
         let read = match reader.read(&mut chunk).await {
@@ -737,11 +787,23 @@ async fn read_stream<R: AsyncRead + Unpin>(
                 continue;
             }
             if !trimmed.trim().is_empty() {
-                last_line = Some(trimmed.trim().to_string());
+                let clean = trimmed.trim().to_string();
+                // Keep the first error: later ones are usually consequences.
+                if summary.error_line.is_none() && is_error_line(&clean) {
+                    summary.error_line = Some(clean.trim_start_matches('✗').trim().to_string());
+                }
+                summary.last_line = Some(clean);
             }
             if detect_urls {
                 if let Some(url) = detect_local_url(trimmed) {
                     manager.on_url_detected(&key, run_id, url);
+                }
+            }
+            if parse_progress {
+                // Machine-readable progress: drives the progress bar, not the log.
+                if let Some(progress) = parse_render_progress(trimmed) {
+                    manager.on_progress(&key, run_id, progress);
+                    continue;
                 }
             }
             let line = LogLine {
@@ -754,12 +816,12 @@ async fn read_stream<R: AsyncRead + Unpin>(
                 transient,
             };
             if manager.inner.log_tx.send(line).await.is_err() {
-                return last_line;
+                return summary;
             }
         }
 
         if read == 0 {
-            return last_line;
+            return summary;
         }
     }
 }
@@ -784,6 +846,77 @@ async fn flush_logs(events: Arc<dyn ProcessEvents>, mut rx: mpsc::Receiver<LogLi
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/// Parsed `@hf-progress {...}` line printed by `hyperframes render` without a TTY.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RenderProgress {
+    pub pct: f32,
+    pub stage: Option<String>,
+}
+
+const PROGRESS_PREFIX: &str = "@hf-progress ";
+
+pub fn parse_render_progress(line: &str) -> Option<RenderProgress> {
+    let json = line.trim_start().strip_prefix(PROGRESS_PREFIX)?;
+    let value: serde_json::Value = serde_json::from_str(json.trim()).ok()?;
+    let pct = value.get("pct")?.as_f64()? as f32;
+    // The CLI reports a stage `code` (`compile`, `extract_video`, `capture`,
+    // `assemble`, ...) plus optional `done` / `total` counters.
+    let stage = ["code", "label", "stage"]
+        .iter()
+        .find_map(|key| value.get(*key).and_then(|v| v.as_str()))
+        .map(|code| {
+            let mut label = humanize_code(code);
+            if let (Some(done), Some(total)) = (
+                value.get("done").and_then(|v| v.as_u64()),
+                value.get("total").and_then(|v| v.as_u64()),
+            ) {
+                label.push_str(&format!(" {done}/{total}"));
+            }
+            label
+        });
+    Some(RenderProgress { pct, stage })
+}
+
+/// `extract_video` -> `Extract video`.
+fn humanize_code(code: &str) -> String {
+    let spaced = code.replace(['_', '-'], " ");
+    let mut chars = spaced.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
+
+/// `hyperframes render` arguments with an explicit output path (needed to offer
+/// "Reveal Output" afterwards).
+pub fn render_args(options: &crate::models::RenderOptions, output: &str) -> Vec<String> {
+    vec![
+        "render".into(),
+        "--quality".into(),
+        options.quality.as_arg().into(),
+        "--format".into(),
+        options.format.as_arg().into(),
+        "--output".into(),
+        output.into(),
+    ]
+}
+
+/// `<project>/renders/<folder>_<YYYY-MM-DD>_<HH-MM-SS>.<ext>` (local time), the
+/// same naming the CLI uses for its default output.
+pub fn default_render_output(project_dir: &str, extension: &str) -> PathBuf {
+    let dir = PathBuf::from(project_dir);
+    let folder = dir
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "render".into());
+    let safe: String = folder
+        .chars()
+        .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .collect();
+    let stamp = chrono::Local::now().format("%Y-%m-%d_%H-%M-%S");
+    dir.join("renders").join(format!("{safe}_{stamp}.{extension}"))
+}
 
 fn display_command(cli: &CliResolution, args: &[String]) -> String {
     let program = match cli.kind {
@@ -1066,6 +1199,205 @@ mod tests {
             .map(|s| s.iter().map(|x| format!("{}:{:?}", x.project_id, x.status)).collect())
             .unwrap_or_default();
         println!("status transitions: {statuses:?}");
+    }
+
+    async fn e2e_manager() -> (ProcessManager, Arc<RecordingEvents>, CliResolution, Vec<PathBuf>, String) {
+        use crate::env_resolver::EnvResolver;
+        use crate::models::AppSettings;
+        let dir = std::env::var("HF_TEST_PROJECT").expect("set HF_TEST_PROJECT");
+        let events = Arc::new(RecordingEvents::default());
+        let manager = ProcessManager::new(events.clone());
+        let settings = AppSettings::default();
+        let entries = EnvResolver::new().effective_path(&settings).await;
+        let cli = env_resolver::resolve_cli(&entries, &settings).expect("resolve cli");
+        (manager, events, cli, entries, dir)
+    }
+
+    fn e2e_request(
+        id: &str,
+        kind: ProcessKind,
+        args: Vec<String>,
+        cli: &CliResolution,
+        entries: &[PathBuf],
+        dir: &str,
+        output_path: Option<String>,
+    ) -> StartRequest {
+        StartRequest {
+            project: Project {
+                id: id.into(),
+                name: id.into(),
+                path: dir.into(),
+                preferred_port: None,
+                last_used_at: None,
+                created_at: 0,
+            },
+            kind,
+            args,
+            cli: cli.clone(),
+            path_entries: entries.to_vec(),
+            open_url_on_detect: false,
+            output_path,
+        }
+    }
+
+    async fn wait_until_finished(manager: &ProcessManager, id: &str, kind: ProcessKind) -> ProcessSnapshot {
+        let deadline = Instant::now() + Duration::from_secs(180);
+        loop {
+            let snap = manager.snapshot(id, kind);
+            let done = !snap.status.is_busy() && snap.last_outcome.is_some();
+            if done || Instant::now() > deadline {
+                return snap;
+            }
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+    }
+
+    /// `HF_TEST_PROJECT=... cargo test -- --ignored --nocapture check_and_render_end_to_end`
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore]
+    async fn check_and_render_end_to_end() {
+        let (manager, events, cli, entries, dir) = e2e_manager().await;
+
+        // Check: exit code drives the outcome; a failed check is not an app error.
+        manager
+            .start(e2e_request("c", ProcessKind::Check, vec!["check".into()], &cli, &entries, &dir, None))
+            .await
+            .expect("start check");
+        let check = wait_until_finished(&manager, "c", ProcessKind::Check).await;
+        let outcome = check.last_outcome.clone().expect("check outcome");
+        println!("check -> {:?} exit={:?} in {}ms", outcome.result, outcome.exit_code, outcome.duration_ms);
+        assert_ne!(check.status, ProcessStatus::Error);
+
+        // Render: runs to completion (success with FFmpeg, failure without).
+        let options = crate::models::RenderOptions {
+            quality: crate::models::RenderQuality::Draft,
+            format: crate::models::RenderFormat::Mp4,
+        };
+        let output = default_render_output(&dir, "mp4").to_string_lossy().into_owned();
+        manager
+            .start(e2e_request(
+                "r",
+                ProcessKind::Render,
+                render_args(&options, &output),
+                &cli,
+                &entries,
+                &dir,
+                Some(output.clone()),
+            ))
+            .await
+            .expect("start render");
+        let render = wait_until_finished(&manager, "r", ProcessKind::Render).await;
+        let outcome = render.last_outcome.clone().expect("render outcome");
+        println!(
+            "render -> {:?} status={:?} output={:?} message={:?}",
+            outcome.result, render.status, outcome.output_path, render.message
+        );
+        match outcome.result {
+            RunResult::Success => {
+                assert_eq!(outcome.output_path.as_deref(), Some(output.as_str()));
+                assert!(std::path::Path::new(&output).is_file(), "output file missing");
+                // The progress bar must have been fed by `@hf-progress` lines.
+                let progress: Vec<(f32, Option<String>)> = events
+                    .statuses
+                    .lock()
+                    .map(|all| {
+                        all.iter()
+                            .filter(|s| s.project_id == "r")
+                            .filter_map(|s| s.progress.map(|p| (p, s.stage.clone())))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                println!("progress updates: {progress:?}");
+                assert!(progress.iter().any(|(p, _)| *p > 0.0), "no progress reported");
+            }
+            RunResult::Failure => {
+                assert_eq!(render.status, ProcessStatus::Error);
+                assert!(render.message.is_some());
+                assert!(outcome.output_path.is_none());
+            }
+            RunResult::Cancelled => panic!("render was not cancelled"),
+        }
+
+        // Cancel: stop shortly after start -> cancelled, whole tree gone.
+        manager
+            .start(e2e_request(
+                "rc",
+                ProcessKind::Render,
+                render_args(&options, &output),
+                &cli,
+                &entries,
+                &dir,
+                Some(output.clone()),
+            ))
+            .await
+            .expect("start render to cancel");
+        // Cancel mid-render, once frame capture is under way (Chrome + FFmpeg alive),
+        // or after 400 ms when the render cannot get that far.
+        let wait_for_capture = matches!(outcome.result, RunResult::Success);
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            let snap = manager.snapshot("rc", ProcessKind::Render);
+            // Frame capture: Chrome workers and FFmpeg are running by now.
+            let far_enough = snap.progress.is_some_and(|p| p >= 40.0);
+            if !wait_for_capture || far_enough || !snap.status.is_busy() || Instant::now() > deadline {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        if !wait_for_capture {
+            tokio::time::sleep(Duration::from_millis(400)).await;
+        }
+        let at_cancel = manager.snapshot("rc", ProcessKind::Render);
+        println!("cancelling at progress {:?} ({:?})", at_cancel.progress, at_cancel.stage);
+        let pid = at_cancel.pid.expect("render pid");
+        let tree = process_tree::snapshot_tree(pid);
+        if wait_for_capture {
+            assert!(tree.len() > 5, "expected Chrome/FFmpeg workers, tree: {tree:?}");
+        }
+        manager.stop("rc", ProcessKind::Render).await.expect("cancel");
+        let cancelled = wait_until_finished(&manager, "rc", ProcessKind::Render).await;
+        println!("cancel -> {:?} (tree of {})", cancelled.last_outcome.as_ref().map(|o| o.result), tree.len());
+        assert_eq!(cancelled.status, ProcessStatus::Idle);
+        assert_eq!(cancelled.last_outcome.map(|o| o.result), Some(RunResult::Cancelled));
+        assert!(process_tree::alive(&tree).is_empty(), "leftovers after cancel");
+        println!(
+            "partial output left behind after cancel: {}",
+            std::path::Path::new(&output).exists() && output != outcome.output_path.clone().unwrap_or_default()
+        );
+
+        tokio::time::sleep(LOG_FLUSH_INTERVAL * 3).await;
+        let lines = events.lines.lock().map(|l| l.clone()).unwrap_or_default();
+        assert!(!lines.iter().any(|l| l.text.starts_with("@hf-progress")), "progress JSON leaked into logs");
+        for line in lines.iter().filter(|l| l.kind == ProcessKind::Render).take(12) {
+            println!("  [render/{:?}] {}", line.stream, line.text);
+        }
+    }
+
+    #[test]
+    fn parses_render_progress() {
+        assert_eq!(
+            parse_render_progress(r#"@hf-progress {"code":"extract_video","pct":10}"#),
+            Some(RenderProgress { pct: 10.0, stage: Some("Extract video".into()) })
+        );
+        assert_eq!(
+            parse_render_progress(r#"@hf-progress {"code":"assemble","done":3,"total":10,"pct":92}"#)
+                .and_then(|p| p.stage),
+            Some("Assemble 3/10".into())
+        );
+        assert_eq!(
+            parse_render_progress(r#"@hf-progress {"pct":7}"#).map(|p| p.pct),
+            Some(7.0)
+        );
+        assert_eq!(parse_render_progress("Rendering 42%"), None);
+        assert_eq!(parse_render_progress("@hf-progress not json"), None);
+    }
+
+    #[test]
+    fn render_output_lives_in_renders_folder() {
+        let path = default_render_output("/tmp/My Video", "mp4");
+        let text = path.to_string_lossy();
+        assert!(text.starts_with("/tmp/My Video/renders/My_Video_"), "{text}");
+        assert!(text.ends_with(".mp4"));
     }
 
     #[test]

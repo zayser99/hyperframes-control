@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, FolderOpen, FolderPlus } from "lucide-react";
 import { ControlBar } from "./components/ControlBar";
 import { LogConsole } from "./components/LogConsole";
+import { OrphanPanel } from "./components/OrphanPanel";
 import { Sidebar } from "./components/Sidebar";
 import { SettingsModal } from "./components/SettingsModal";
 import { Toaster } from "./components/Toaster";
@@ -12,6 +13,7 @@ import {
   useProjectLogs,
   useProjectProcesses,
 } from "./hooks/useProcessEvents";
+import { useOrphans } from "./hooks/useOrphans";
 import { useProjects } from "./hooks/useProjects";
 import type { ProcessStatus, ProjectView } from "./types";
 
@@ -23,6 +25,8 @@ function App() {
   const projects = useProjects();
   const allProcesses = useAllProcesses();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [orphansOpen, setOrphansOpen] = useState(false);
+  const orphans = useOrphans(orphansOpen);
 
   const statuses = useMemo(() => {
     const result: Record<string, ProcessStatus> = {};
@@ -45,6 +49,9 @@ function App() {
         onRemove={(id) => void projects.removeProject(id)}
         onReveal={(id) => void projects.revealProject(id)}
         onOpenSettings={() => setSettingsOpen(true)}
+        orphanCount={orphans.activeCount}
+        helperCount={orphans.orphans.length - orphans.activeCount}
+        onOpenOrphans={() => setOrphansOpen(true)}
       />
 
       <main className="flex min-w-0 flex-1 flex-col">
@@ -60,6 +67,12 @@ function App() {
       </main>
 
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <OrphanPanel
+        open={orphansOpen}
+        onClose={() => setOrphansOpen(false)}
+        orphans={orphans}
+        projects={projects.projects}
+      />
       <Toaster />
     </div>
   );

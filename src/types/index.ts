@@ -126,4 +126,55 @@ export interface ProcessSnapshot {
   command: string | null;
   message: string | null;
   lastOutcome: RunOutcome | null;
+  /** Render only: overall progress 0-100. */
+  progress: number | null;
+  /** Render only: current stage label. */
+  stage: string | null;
+  /** Render only: output file of the current run. */
+  outputPath: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Render options
+// ---------------------------------------------------------------------------
+
+export type RenderQuality = "draft" | "looks" | "delivery";
+export type RenderFormat = "mp4" | "webm" | "mov" | "gif";
+
+export interface RenderOptions {
+  quality: RenderQuality;
+  format: RenderFormat;
+}
+
+// ---------------------------------------------------------------------------
+// Orphan processes
+// ---------------------------------------------------------------------------
+
+export type OrphanRole = "preview" | "check" | "render" | "warmCheck" | "helper" | "browser" | "other";
+
+export interface OrphanProcess {
+  pid: number;
+  /** Seconds since the epoch; identifies the PID safely. */
+  startTime: number;
+  role: OrphanRole;
+  subcommand: string | null;
+  command: string;
+  cwd: string | null;
+  port: number | null;
+  url: string | null;
+  projectId: string | null;
+  processCount: number;
+  memoryBytes: number;
+  /** Helpers that exit by themselves (warm check, background workers). */
+  autoExits: boolean;
+}
+
+export interface OrphanTarget {
+  pid: number;
+  startTime: number;
+}
+
+export interface OrphanKillReport {
+  killed: number[];
+  failed: { pid: number; reason: string }[];
 }

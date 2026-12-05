@@ -4,6 +4,7 @@ import {
   Clapperboard,
   FolderOpen,
   FolderPlus,
+  Ghost,
   Pencil,
   Settings,
   Trash2,
@@ -23,6 +24,11 @@ interface SidebarProps {
   onRemove: (id: string) => void;
   onReveal: (id: string) => void;
   onOpenSettings: () => void;
+  /** Unmanaged hyperframes processes that will not exit on their own. */
+  orphanCount: number;
+  /** Self-terminating helper processes (shown, but not alarming). */
+  helperCount: number;
+  onOpenOrphans: () => void;
 }
 
 export function Sidebar({
@@ -36,6 +42,9 @@ export function Sidebar({
   onRemove,
   onReveal,
   onOpenSettings,
+  orphanCount,
+  helperCount,
+  onOpenOrphans,
 }: SidebarProps) {
   return (
     <aside className="flex h-full w-64 shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-900/40">
@@ -88,7 +97,24 @@ export function Sidebar({
         )}
       </nav>
 
-      <footer className="border-t border-zinc-800/80 p-2">
+      <footer className="space-y-0.5 border-t border-zinc-800/80 p-2">
+        <button
+          type="button"
+          onClick={onOpenOrphans}
+          title="hyperframes processes not started by this app"
+          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+        >
+          <Ghost className={`size-4 ${orphanCount > 0 ? "text-amber-400" : ""}`} /> Orphan processes
+          {orphanCount > 0 ? (
+            <span className="ml-auto rounded-full bg-amber-500/20 px-1.5 text-xs font-medium text-amber-300 tabular-nums">
+              {orphanCount}
+            </span>
+          ) : helperCount > 0 ? (
+            <span className="ml-auto text-xs text-zinc-600 tabular-nums" title="Helpers that exit on their own">
+              {helperCount}
+            </span>
+          ) : null}
+        </button>
         <button
           type="button"
           onClick={onOpenSettings}

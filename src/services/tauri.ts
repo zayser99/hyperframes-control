@@ -10,9 +10,13 @@ import type {
   CliTestResult,
   EnvironmentInfo,
   LogLine,
+  OrphanKillReport,
+  OrphanProcess,
+  OrphanTarget,
   ProcessKind,
   ProcessSnapshot,
   ProjectView,
+  RenderOptions,
 } from "../types";
 
 const KNOWN_ERROR_KINDS: ReadonlySet<string> = new Set<AppErrorKind>([
@@ -74,6 +78,15 @@ export const api = {
   stopProcess: (projectId: string, kind: ProcessKind) =>
     invoke<ProcessSnapshot>("stop_process", { projectId, kind }),
   openPreviewUrl: (url: string) => invoke<void>("open_preview_url", { url }),
+  startCheck: (projectId: string) => invoke<ProcessSnapshot>("start_check", { projectId }),
+  startRender: (projectId: string, options: RenderOptions) =>
+    invoke<ProcessSnapshot>("start_render", { projectId, options }),
+  revealRenderOutput: (path: string) => invoke<void>("reveal_render_output", { path }),
+
+  // -- Orphan processes ------------------------------------------------------
+  scanOrphans: () => invoke<OrphanProcess[]>("scan_orphans"),
+  killOrphans: (targets: OrphanTarget[]) => invoke<OrphanKillReport>("kill_orphans", { targets }),
+  killAllOrphans: () => invoke<OrphanKillReport>("kill_all_orphans"),
 };
 
 // ---------------------------------------------------------------------------

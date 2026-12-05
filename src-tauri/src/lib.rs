@@ -7,6 +7,7 @@
 mod commands;
 mod env_resolver;
 mod models;
+mod orphan_scanner;
 mod process_manager;
 mod process_tree;
 mod storage;
@@ -60,6 +61,12 @@ pub fn run() {
             commands::stop_process,
             commands::restart_preview,
             commands::open_preview_url,
+            commands::start_check,
+            commands::start_render,
+            commands::reveal_render_output,
+            commands::scan_orphans,
+            commands::kill_orphans,
+            commands::kill_all_orphans,
         ])
         .build(tauri::generate_context!());
 

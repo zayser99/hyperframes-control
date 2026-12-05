@@ -162,7 +162,7 @@ export function LogConsole({ projectId, logs }: LogConsoleProps) {
       >
         {visible.length === 0 ? (
           <p className="pt-6 text-center font-sans text-xs text-zinc-600">
-            {query ? "No lines match your search." : "No output yet. Start a preview to see its logs here."}
+            {query ? "No lines match your search." : "No output yet. Start a preview, check or render to see its logs here."}
           </p>
         ) : (
           visible.map((line) => (

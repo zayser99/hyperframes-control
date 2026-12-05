@@ -313,6 +313,12 @@ pub struct ProcessSnapshot {
     /// Error description when `status` is `error`.
     pub message: Option<String>,
     pub last_outcome: Option<RunOutcome>,
+    /// Render only: overall progress 0-100 from the CLI's `@hf-progress` lines.
+    pub progress: Option<f32>,
+    /// Render only: current stage label, when the CLI reports one.
+    pub stage: Option<String>,
+    /// Render only: the output file of the current run.
+    pub output_path: Option<String>,
 }
 
 impl ProcessSnapshot {
@@ -327,8 +333,130 @@ impl ProcessSnapshot {
             command: None,
             message: None,
             last_outcome: None,
+            progress: None,
+            stage: None,
+            output_path: None,
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// Render options
+// ---------------------------------------------------------------------------
+
+/// `hyperframes render --quality` values.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum RenderQuality {
+    Draft,
+    Looks,
+    Delivery,
+}
+
+/// `hyperframes render --format` values exposed in the UI.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum RenderFormat {
+    Mp4,
+    Webm,
+    Mov,
+    Gif,
+}
+
+impl RenderQuality {
+    pub fn as_arg(self) -> &'static str {
+        match self {
+            RenderQuality::Draft => "draft",
+            RenderQuality::Looks => "looks",
+            RenderQuality::Delivery => "delivery",
+        }
+    }
+}
+
+impl RenderFormat {
+    pub fn as_arg(self) -> &'static str {
+        match self {
+            RenderFormat::Mp4 => "mp4",
+            RenderFormat::Webm => "webm",
+            RenderFormat::Mov => "mov",
+            RenderFormat::Gif => "gif",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenderOptions {
+    pub quality: RenderQuality,
+    pub format: RenderFormat,
+}
+
+// ---------------------------------------------------------------------------
+// Orphan processes
+// ---------------------------------------------------------------------------
+
+/// What an unmanaged `hyperframes` process is doing.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum OrphanRole {
+    Preview,
+    Check,
+    Render,
+    /// `warmCheck.js`: keeps a Chrome warm between checks; exits by itself when idle.
+    WarmCheck,
+    /// Short-lived background workers (update / skills checks).
+    Helper,
+    /// A headless Chrome from HyperFrames' cache whose owner is gone.
+    Browser,
+    Other,
+}
+
+/// An unmanaged process tree whose root runs HyperFrames.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrphanProcess {
+    pub pid: u32,
+    /// Process start time (seconds since the epoch): identifies the PID safely.
+    pub start_time: u64,
+    pub role: OrphanRole,
+    /// HyperFrames subcommand (`preview`, `check`, ...), when found.
+    pub subcommand: Option<String>,
+    /// Command line, truncated.
+    pub command: String,
+    pub cwd: Option<String>,
+    /// Preview only: port from `--port`.
+    pub port: Option<u16>,
+    /// Preview only: Studio URL derived from the port and working directory.
+    pub url: Option<String>,
+    /// Registered project whose folder is the working directory.
+    pub project_id: Option<String>,
+    /// Processes in the tree (root included).
+    pub process_count: usize,
+    pub memory_bytes: u64,
+    /// Helpers that terminate on their own (warm check, background workers).
+    pub auto_exits: bool,
+}
+
+/// Identifies an orphan to kill; re-validated against a fresh scan.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrphanTarget {
+    pub pid: u32,
+    pub start_time: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrphanKillFailure {
+    pub pid: u32,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrphanKillReport {
+    pub killed: Vec<u32>,
+    pub failed: Vec<OrphanKillFailure>,
 }
 
 // ---------------------------------------------------------------------------
