@@ -30,6 +30,7 @@ Si algo no arranca, abre **Settings → Test CLI** para ver qué binario, versi�
 | Node.js | 22.19 o superior | Lo exige la CLI de HyperFrames |
 | pnpm | 10 o superior | **Único** gestor de paquetes del proyecto |
 | Rust | estable (edición 2024) | `rustup` recomendado |
+| macOS | 11 o superior | Para ejecutar la app |
 | CLI `hyperframes` | 0.10.x | Global (`pnpm add -g hyperframes`) o vía `npx` (ver abajo) |
 | FFmpeg + FFprobe | cualquiera reciente | Solo para **render** (`brew install ffmpeg` en macOS) |
 
@@ -55,16 +56,44 @@ cargo test  --manifest-path src-tauri/Cargo.toml    # tests unitarios
 ## Empaquetado
 
 ```bash
-pnpm tauri build
+pnpm tauri build                                    # solo la arquitectura de tu máquina
+pnpm tauri build --target universal-apple-darwin    # macOS universal (Intel + Apple Silicon)
 ```
 
-Genera los instaladores en `src-tauri/target/release/bundle/`:
+El build universal necesita una vez `rustup target add x86_64-apple-darwin aarch64-apple-darwin`.
 
-- **macOS:** `macos/HyperFrames Control.app` y `dmg/HyperFrames Control_<versión>_<arch>.dmg`
+Salida:
+
+- **macOS (nativo):** `src-tauri/target/release/bundle/` → `macos/HyperFrames Control.app` y
+  `dmg/HyperFrames Control_<versión>_<arch>.dmg`
+- **macOS (universal):** `src-tauri/target/universal-apple-darwin/release/bundle/dmg/HyperFrames Control_<versión>_universal.dmg`
 - **Windows:** instaladores `.msi` / `.exe` (NSIS), compilando **en Windows**
 
-Los bundles no están firmados. Para distribuirlos hay que configurar la firma de
-código y la notarización (macOS) o un certificado Authenticode (Windows).
+Requiere macOS 11 o superior: la interfaz necesita el WebKit de Safari 16.4+.
+
+### Firma en macOS
+
+La app se firma **ad-hoc** (`"signingIdentity": "-"` en `tauri.conf.json`): una firma
+válida pero anónima. No requiere cuenta de Apple ni certificado, y no contiene datos
+personales. **No está notarizada**, así que macOS la bloquea la primera vez que se abre.
+
+**Instalarla en otra Mac:**
+
+1. Abre el `.dmg` y arrastra **HyperFrames Control** a *Aplicaciones*.
+2. Ábrela. macOS avisa de que no puede verificarla; pulsa **OK**.
+3. Ve a **Ajustes del Sistema → Privacidad y seguridad**, baja hasta el aviso sobre
+   HyperFrames Control y pulsa **Abrir igualmente**. Confirma con tu contraseña.
+4. Desde entonces se abre normalmente.
+
+Alternativa por Terminal: `xattr -dr com.apple.quarantine "/Applications/HyperFrames Control.app"`.
+
+Para que se instale sin ningún aviso hace falta un certificado **Developer ID** (Apple
+Developer Program) y notarización. Tauri notariza solo si encuentra las variables
+`APPLE_ID`, `APPLE_PASSWORD` y `APPLE_TEAM_ID`. Los certificados y contraseñas nunca van
+al repositorio: se guardan en el llavero o como *secrets* de CI.
+
+En Windows los instaladores tampoco están firmados: SmartScreen mostrará
+"Windows protegió tu PC" → **Más información → Ejecutar de todas formas**.
 
 ---
 
