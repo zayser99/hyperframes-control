@@ -45,6 +45,8 @@ export interface AppSettings {
   nodeBinDirOverride: string | null;
   allowNpxFallback: boolean;
   openBrowserOnPreview: boolean;
+  /** Closing the window hides it; the app keeps running in the tray. */
+  closeToTray: boolean;
   activeProjectId: string | null;
 }
 

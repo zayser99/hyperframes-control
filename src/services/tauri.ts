@@ -96,7 +96,13 @@ export const api = {
 export const EVENTS = {
   processLog: "process-log",
   processStatus: "process-status",
+  /** Errors raised by native actions (tray menu), shown as toasts. */
+  appError: "app-error",
 } as const;
+
+export function onAppError(handler: (error: { title: string; message: string }) => void): Promise<UnlistenFn> {
+  return listen<{ title: string; message: string }>(EVENTS.appError, (event) => handler(event.payload));
+}
 
 export function onProcessLog(handler: (lines: LogLine[]) => void): Promise<UnlistenFn> {
   return listen<LogLine[]>(EVENTS.processLog, (event) => handler(event.payload));

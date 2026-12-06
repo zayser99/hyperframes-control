@@ -110,6 +110,8 @@ impl ProcessEvents for TauriProcessEvents {
         if let Err(err) = self.app.emit(EVENT_PROCESS_STATUS, snapshot) {
             eprintln!("[process] failed to emit status: {err}");
         }
+        // Deferred: this runs inside the manager's lock, which the tray reads.
+        crate::tray::request_refresh(&self.app);
     }
 
     fn log_batch(&self, lines: &[LogLine]) {

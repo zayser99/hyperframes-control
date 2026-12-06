@@ -11,12 +11,13 @@ mod orphan_scanner;
 mod process_manager;
 mod process_tree;
 mod storage;
+mod tray;
 
 use env_resolver::EnvResolver;
 use process_manager::{ProcessManager, TauriProcessEvents};
 use std::sync::Arc;
 use storage::Storage;
-use tauri::{AppHandle, Manager, RunEvent};
+use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -32,8 +33,13 @@ pub fn run() {
                 app.handle().clone(),
             ))));
 
+            tray::init(app.handle())?;
+
             #[cfg(unix)]
             spawn_signal_listener(app.handle().clone());
+
+            #[cfg(debug_assertions)]
+            dev_autostart_preview(app.handle().clone());
 
             // Warm the PATH cache in the background: the login-shell query can take
             // a second or two when nvm & co. are initialized in the shell rc files.
@@ -42,6 +48,20 @@ pub fn run() {
                 handle.state::<EnvResolver>().user_path().await;
             });
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            // Close-to-tray: hide instead of closing; processes keep running and
+            // the tray offers "Show Window" and "Quit & Stop All".
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let close_to_tray = window
+                    .app_handle()
+                    .try_state::<Storage>()
+                    .is_some_and(|storage| storage.settings().close_to_tray);
+                if close_to_tray {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_environment_info,
@@ -117,6 +137,23 @@ fn spawn_signal_listener(app: AppHandle) {
     });
 }
 
+/// Development aid (debug builds only): `HFC_DEV_AUTOSTART_PREVIEW=1` starts the
+/// active project's preview at launch, to exercise the tray and the exit cleanup
+/// without clicking through the UI.
+#[cfg(debug_assertions)]
+fn dev_autostart_preview(app: AppHandle) {
+    if std::env::var("HFC_DEV_AUTOSTART_PREVIEW").as_deref() != Ok("1") {
+        return;
+    }
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        match tray::toggle_active_preview(&app).await {
+            Ok(()) => eprintln!("[dev] autostarted the active project's preview"),
+            Err(err) => eprintln!("[dev] autostart failed: {err}"),
+        }
+    });
+}
+
 /// Exit hooks: stop every managed process tree before the app goes away.
 fn handle_run_event(app: &AppHandle, event: RunEvent) {
     match event {
@@ -140,6 +177,12 @@ fn handle_run_event(app: &AppHandle, event: RunEvent) {
                 });
             }
         }
+        // macOS: clicking the Dock icon brings a hidden window back.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen {
+            has_visible_windows: false,
+            ..
+        } => tray::show_main_window(app),
         RunEvent::Exit => {
             // Last resort (e.g. exit forced while the graceful stop was running).
             if let Some(manager) = app.try_state::<ProcessManager>() {

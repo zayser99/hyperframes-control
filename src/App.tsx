@@ -14,6 +14,8 @@ import {
   useProjectProcesses,
 } from "./hooks/useProcessEvents";
 import { useOrphans } from "./hooks/useOrphans";
+import { pushToast } from "./hooks/useToasts";
+import { onAppError } from "./services/tauri";
 import { useProjects } from "./hooks/useProjects";
 import type { ProcessStatus, ProjectView } from "./types";
 
@@ -27,6 +29,32 @@ function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [orphansOpen, setOrphansOpen] = useState(false);
   const orphans = useOrphans(orphansOpen);
+
+  // Errors from native actions (tray menu) surface as toasts.
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void onAppError(({ title, message }) => pushToast("error", title, message)).then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
+
+  // ⌘, / Ctrl+, opens Settings.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === ",") {
+        event.preventDefault();
+        setSettingsOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const statuses = useMemo(() => {
     const result: Record<string, ProcessStatus> = {};

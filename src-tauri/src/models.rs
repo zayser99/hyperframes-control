@@ -93,6 +93,8 @@ pub struct AppSettings {
     pub allow_npx_fallback: bool,
     /// Open Studio in the default browser when a preview starts.
     pub open_browser_on_preview: bool,
+    /// Closing the window hides it; the app keeps running in the tray / menu bar.
+    pub close_to_tray: bool,
     /// Last selected project, restored on startup.
     pub active_project_id: Option<String>,
 }
@@ -104,6 +106,7 @@ impl Default for AppSettings {
             node_bin_dir_override: None,
             allow_npx_fallback: true,
             open_browser_on_preview: false,
+            close_to_tray: true,
             active_project_id: None,
         }
     }

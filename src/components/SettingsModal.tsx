@@ -167,6 +167,15 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                 />
               </Section>
 
+              <Section title="Window">
+                <Toggle
+                  label="Keep running in the tray when the window is closed"
+                  hint="Previews keep running in the background. Use “Quit & Stop All” in the tray to exit."
+                  checked={draft.closeToTray}
+                  onChange={(checked) => update({ closeToTray: checked })}
+                />
+              </Section>
+
               <Section
                 title="Detected environment"
                 action={

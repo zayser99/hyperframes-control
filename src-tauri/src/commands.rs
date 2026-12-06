@@ -12,6 +12,7 @@ use crate::models::{
 use crate::orphan_scanner;
 use crate::process_manager::{self, ProcessManager, StartRequest};
 use crate::storage::Storage;
+use crate::tray;
 use std::path::PathBuf;
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
@@ -63,8 +64,14 @@ pub fn update_settings(
 }
 
 #[tauri::command]
-pub fn set_active_project(id: Option<String>, storage: State<'_, Storage>) -> AppResult<()> {
-    storage.set_active_project(id)
+pub fn set_active_project(
+    id: Option<String>,
+    app: AppHandle,
+    storage: State<'_, Storage>,
+) -> AppResult<()> {
+    storage.set_active_project(id)?;
+    tray::request_refresh(&app);
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -77,17 +84,22 @@ pub fn list_projects(storage: State<'_, Storage>) -> Vec<ProjectView> {
 }
 
 #[tauri::command]
-pub fn add_project(path: String, storage: State<'_, Storage>) -> AppResult<ProjectView> {
-    storage.add_project(&path)
+pub fn add_project(path: String, app: AppHandle, storage: State<'_, Storage>) -> AppResult<ProjectView> {
+    let project = storage.add_project(&path)?;
+    tray::request_refresh(&app);
+    Ok(project)
 }
 
 #[tauri::command]
 pub fn rename_project(
     id: String,
     name: String,
+    app: AppHandle,
     storage: State<'_, Storage>,
 ) -> AppResult<ProjectView> {
-    storage.rename_project(&id, &name)
+    let project = storage.rename_project(&id, &name)?;
+    tray::request_refresh(&app);
+    Ok(project)
 }
 
 #[tauri::command]
@@ -100,14 +112,28 @@ pub fn set_project_port(
 }
 
 #[tauri::command]
-pub fn touch_project(id: String, storage: State<'_, Storage>) -> AppResult<ProjectView> {
-    storage.touch_project(&id)
+pub fn touch_project(id: String, app: AppHandle, storage: State<'_, Storage>) -> AppResult<ProjectView> {
+    let project = storage.touch_project(&id)?;
+    tray::request_refresh(&app);
+    Ok(project)
 }
 
 /// Removes the project from the list only; never deletes files on disk.
 #[tauri::command]
-pub fn remove_project(id: String, storage: State<'_, Storage>) -> AppResult<()> {
-    storage.remove_project(&id)
+pub async fn remove_project(
+    id: String,
+    app: AppHandle,
+    storage: State<'_, Storage>,
+    manager: State<'_, ProcessManager>,
+) -> AppResult<()> {
+    // Never leave processes running for a project that disappears from the UI.
+    let manager = manager.inner().clone();
+    for kind in [ProcessKind::Preview, ProcessKind::Check, ProcessKind::Render] {
+        manager.stop(&id, kind).await?;
+    }
+    storage.remove_project(&id)?;
+    tray::request_refresh(&app);
+    Ok(())
 }
 
 /// Opens the project folder in Finder / File Explorer.
@@ -154,13 +180,23 @@ pub async fn start_preview(
     storage: State<'_, Storage>,
     manager: State<'_, ProcessManager>,
 ) -> AppResult<ProcessSnapshot> {
-    let project = storage.project(&project_id)?;
-    let (settings, path_entries, cli) = prepare_cli(&env, &storage).await?;
+    let manager = manager.inner().clone();
+    launch_preview(&env, &storage, &manager, &project_id).await
+}
+
+/// Shared by the IPC command and the tray menu.
+pub async fn launch_preview(
+    env: &EnvResolver,
+    storage: &Storage,
+    manager: &ProcessManager,
+    project_id: &str,
+) -> AppResult<ProcessSnapshot> {
+    let project = storage.project(project_id)?;
+    let (settings, path_entries, cli) = prepare_cli(env, storage).await?;
     let port = project
         .preferred_port
         .unwrap_or(process_manager::DEFAULT_PREVIEW_PORT);
-    let _ = storage.touch_project(&project_id);
-    let manager = manager.inner().clone();
+    let _ = storage.touch_project(project_id);
     manager
         .start(StartRequest {
             project,
