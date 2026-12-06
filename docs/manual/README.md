@@ -1,0 +1,358 @@
+# Manual de uso — HyperFrames Control
+
+Guía paso a paso de la app: proyectos, preview, check, render, consola de logs,
+procesos huérfanos, tray y ajustes.
+
+> Las capturas usan proyectos de ejemplo (`/Users/demo/Videos/…`). Los logs que se ven
+> son salida real de la CLI HyperFrames 0.10.15. Para instalar la app o compilarla,
+> consulta el [README principal](../../README.md).
+
+## Índice
+
+1. [La ventana principal](#1-la-ventana-principal)
+2. [Añadir y gestionar proyectos](#2-añadir-y-gestionar-proyectos)
+3. [Preview](#3-preview)
+4. [Check](#4-check)
+5. [Render](#5-render)
+6. [Consola de logs](#6-consola-de-logs)
+7. [Procesos huérfanos](#7-procesos-huérfanos)
+8. [Tray / barra de menús](#8-tray--barra-de-menús)
+9. [Ajustes](#9-ajustes)
+10. [Salir de la app](#10-salir-de-la-app)
+11. [Atajos de teclado](#11-atajos-de-teclado)
+12. [Regenerar las capturas](#12-regenerar-las-capturas)
+
+---
+
+## 1. La ventana principal
+
+![Ventana principal con un proyecto seleccionado](images/project.png)
+
+| Zona | Qué contiene |
+| --- | --- |
+| **Barra lateral** (izquierda) | Lista de proyectos con su punto de estado, botón para añadir carpetas y, abajo, **Orphan processes** y **Settings**. |
+| **Cabecera** | Nombre y ruta del proyecto activo (clic en la ruta para abrir la carpeta) y el **puerto** del preview. |
+| **Barra de control** | Botones de **Preview**, **Check** y **Render** con su estado. |
+| **Consola** | Logs en tiempo real de los tres procesos, con pestañas y búsqueda. |
+
+### Colores de estado
+
+El punto junto a cada proyecto (y junto al estado del preview) resume lo que está pasando:
+
+| Punto | Significado |
+| --- | --- |
+| 🟢 Verde | El preview está corriendo. |
+| 🟡 Ámbar | Algo está arrancando, deteniéndose o en curso (un check o un render). |
+| 🔴 Rojo | El último preview o render terminó con error. |
+| ⚪ Gris | Nada en marcha. |
+
+---
+
+## 2. Añadir y gestionar proyectos
+
+![Primer arranque, sin proyectos](images/welcome.png)
+
+La primera vez la lista está vacía. Pulsa **Add project** (o el icono de carpeta junto a
+*Projects*) y elige la carpeta de un proyecto HyperFrames: la que contiene `index.html`
+o `hyperframes.json`. Si la carpeta no parece un proyecto, la app lo avisa con una banda
+ámbar, pero te deja añadirla igualmente.
+
+Al pasar el ratón sobre un proyecto aparecen sus acciones:
+
+| Acción | Cómo |
+| --- | --- |
+| **Renombrar** | Doble clic sobre el nombre o icono de lápiz. `Enter` guarda, `Esc` cancela. Solo cambia el nombre en la app, no la carpeta. |
+| **Abrir carpeta** | Icono de carpeta: la abre en Finder o en el Explorador. |
+| **Quitar** | Icono de papelera. Pide confirmación y **detiene antes** cualquier preview, check o render de ese proyecto. Los archivos del disco no se tocan. |
+
+**Puerto del preview.** El campo *Port* de la cabecera fija el puerto preferido de ese
+proyecto (1024–65535). Vacío significa el de la CLI, `3002`. Si el puerto está ocupado,
+la CLI salta sola al siguiente libre y la app muestra la URL real.
+
+La app recuerda los proyectos, el último proyecto activo y los ajustes entre sesiones.
+
+---
+
+## 3. Preview
+
+![Preview en marcha con la URL de Studio](images/preview.png)
+
+1. Pulsa **Start Preview**. El estado pasa a *Starting…* (ámbar) y la consola muestra el
+   comando exacto que se ejecuta, en azul: `$ hyperframes preview --foreground …`.
+2. Cuando la CLI publica la URL de Studio, el estado cambia a **Running** (verde) y
+   aparecen la URL y el PID.
+3. Desde ahí:
+   - **Open in Browser** abre Studio en tu navegador.
+   - El icono de copiar copia la URL.
+   - **Restart** detiene y vuelve a lanzar el preview (útil tras cambiar el puerto).
+   - **Stop Preview** lo detiene, con todos sus procesos hijos, y libera el puerto.
+
+Si quieres que el navegador se abra solo al arrancar, actívalo en
+[Ajustes](#9-ajustes) → *Open Studio in the browser when a preview starts*.
+
+> Studio recarga solo cuando cambian los archivos del proyecto: no hace falta reiniciar
+> el preview al editar.
+
+---
+
+## 4. Check
+
+**Run Check** ejecuta `hyperframes check`, que valida el proyecto: lint, runtime, layout,
+movimiento, contraste, audio… Puede usarse con el preview en marcha.
+
+![Check aprobado](images/check-passed.png)
+
+Al terminar aparece una insignia con el resultado y la duración:
+
+- **Passed** (verde): el check terminó con código 0. Puede haber *avisos* (⚠) o
+  *informativos* (ℹ) que no bloquean.
+- **Failed** (rojo): hay al menos un error (✗). La consola dice cuál y propone el arreglo.
+
+![Check fallido por contraste insuficiente](images/check-failed.png)
+
+En este ejemplo el título no tiene contraste suficiente (`1.21:1`, hace falta `3:1`) y
+la CLI sugiere un color (`Try rgb(90,90,90)`). Además avisa de un clip que dura más
+que la composición. Al final del informe aparece la ruta del reporte completo en JSON.
+
+Un check fallido **no** pone el proyecto en rojo: es un resultado de validación, no un
+fallo de la app. Mientras corre, el botón ✕ junto a él lo cancela.
+
+> La primera vez, el check tarda más porque arranca Chrome. Después la CLI deja un
+> *helper* (`warm check`) unos 5 minutos para que los siguientes tarden ~2 s. Ver
+> [Procesos huérfanos → Helpers](#helpers).
+
+---
+
+## 5. Render
+
+### Opciones
+
+| Calidad | Para qué |
+| --- | --- |
+| `draft` | Iterar rápido: baja calidad, muy veloz. |
+| `looks` | Revisión normal (opción por defecto). |
+| `delivery` | Entrega final, máxima calidad. |
+
+Formatos: **MP4**, **WebM**, **MOV** y **GIF**. La app recuerda la última calidad y el
+último formato elegidos.
+
+El archivo se guarda en la carpeta `renders/` dentro del proyecto, con fecha y hora en el
+nombre para no sobrescribir nunca un render anterior:
+
+```
+<proyecto>/renders/<nombre-carpeta>_AAAA-MM-DD_HH-MM-SS.<ext>
+```
+
+### Durante el render
+
+![Render en curso al 47 %](images/render-progress.png)
+
+La barra de progreso muestra el porcentaje y la etapa actual (*Compile*, *Extract video*,
+*Start browsers*, *Capture 145/300*, *Encode*, *Assemble*…).
+
+**Cancel Render** detiene el render y **todos** sus procesos: un render arranca varios
+Chrome en paralelo y FFmpeg, y pueden ser más de 30 procesos. No quedan restos.
+
+### Al terminar
+
+![Render terminado con Reveal Output](images/render-done.png)
+
+La insignia **Rendered** indica que salió bien. **Reveal Output** muestra el archivo
+en Finder o en el Explorador.
+
+### Si el render falla
+
+![Render fallido: estado de error y pestaña Errors](images/render-error.png)
+
+El proyecto se pone en **rojo**, la insignia dice **Render failed** y al lado aparece el
+motivo resumido. El detalle completo está en la consola; la pestaña **Errors** ayuda a
+encontrarlo. En el ejemplo, la composición no tiene duración (`Composition has zero
+duration`): falta el atributo `data-duration` del elemento raíz.
+
+> El render necesita **FFmpeg**. Si falta, el error lo dice explícitamente
+> (`FFmpeg not found`). En macOS: `brew install ffmpeg`.
+
+---
+
+## 6. Consola de logs
+
+![Búsqueda en la consola con resaltado](images/log-search.png)
+
+| Elemento | Uso |
+| --- | --- |
+| **Pestañas** | *All* mezcla todo en orden; *Preview*, *Check* y *Render* filtran por proceso; *Errors* muestra solo líneas de error. El número es el total de líneas. |
+| **Search logs** | Filtra las líneas que contienen el texto y lo resalta. Sin distinguir mayúsculas. |
+| **Auto-scroll** (flecha verde) | Sigue la última línea. Se desactiva solo si subes para leer y se reactiva al volver abajo o al pulsarla. |
+| **Papelera** | Limpia la pestaña actual (o todo, desde *All* o *Errors*). Solo borra la vista, no afecta a los procesos. |
+
+Colores de las líneas:
+
+- **Azul**: mensajes de la propia app (el comando lanzado, `✓ Finished`, `✗ Failed`,
+  `Stopping process tree…`).
+- **Ámbar**: salida de error estándar (stderr) de la CLI.
+- **Rojo**: líneas que mencionan un error (`✗`, `error`, `failed`…).
+
+> **A tener en cuenta:** la CLI escribe en stderr también mensajes normales de progreso
+> (por ejemplo, `[hyperframes] check: …` o `Checking browser...`). Por eso *Errors*
+> puede tener líneas aunque todo haya ido bien, y resúmenes como `0 error(s)` salen en
+> rojo. El resultado fiable es la insignia (*Passed*, *Rendered*, …).
+
+Se guardan como máximo 2.000 líneas por proyecto y proceso; las más antiguas se descartan.
+
+---
+
+## 7. Procesos huérfanos
+
+Un **huérfano** es un proceso `hyperframes` que **no lanzó esta app**: un preview que
+dejó un agente de IA, otra terminal, o la propia app si se cerró de golpe. Los previews
+huérfanos siguen ocupando su puerto.
+
+![Badge de huérfanos en la barra lateral](images/orphans-badge.png)
+
+La app los busca sola (cada 30 s; cada 10 s con el panel abierto). Si hay alguno, en
+**Orphan processes** aparece un número ámbar. Clic para abrir el panel:
+
+![Panel de procesos huérfanos](images/orphans.png)
+
+Cada entrada muestra:
+
+- **Tipo** (*preview*, *check*, *render*, *chrome*…), PID, número de procesos del árbol,
+  memoria y tiempo encendido.
+- El **comando** completo (pasa el ratón para verlo entero).
+- La **carpeta** donde corre y, si coincide con uno de tus proyectos, su nombre.
+- En previews, el **puerto**: clic para abrir esa URL en el navegador.
+
+Acciones:
+
+- **Kill**: detiene ese proceso y todo su árbol, sin confirmación.
+- **Kill All Orphans**: detiene todos los de la sección *Orphans*, previa confirmación.
+- **Refresh**: vuelve a escanear al momento.
+
+Antes de matar nada, la app comprueba otra vez que el proceso sigue siendo el mismo
+(mismo PID y misma hora de inicio). Así nunca mata un proceso distinto que haya
+reutilizado el PID.
+
+> Revisa el comando antes de pulsar **Kill**: si un agente está trabajando con ese
+> preview, lo interrumpirás.
+
+### Helpers
+
+La sección **Helpers** lista procesos que la CLI deja a propósito y que **se cierran
+solos**, como el `warm check`, que mantiene un Chrome preparado unos 5 minutos para
+acelerar el siguiente check. No cuentan en el número ámbar (se ven en gris) y no hace
+falta matarlos, aunque se puede.
+
+---
+
+## 8. Tray / barra de menús
+
+La app pone un icono en la barra de menús (macOS) o en la bandeja del sistema (Windows).
+El icono es un marco con un ▶; cuando hay un preview corriendo, aparece un **punto**
+(verde en Windows).
+
+Menú del icono:
+
+```
+Preview: Running (launch-film)        ← estado (no clicable)
+─────────────────────────────────
+Stop Preview — launch-film            ← o "Start Preview — …"
+Open Preview URL
+─────────────────────────────────
+Show Window
+─────────────────────────────────
+Quit & Stop All
+```
+
+| Opción | Qué hace |
+| --- | --- |
+| **Start / Stop Preview — proyecto** | Arranca o detiene el preview del proyecto activo (el último seleccionado). |
+| **Open Preview URL** | Abre Studio en el navegador. Desactivada si no hay preview. |
+| **Show Window** | Muestra la ventana si estaba oculta o minimizada. |
+| **Quit & Stop All** | Detiene todos los procesos de la app y la cierra. |
+
+Cómo abrirlo: en **macOS**, clic en el icono. En **Windows**, clic derecho para el menú
+y clic izquierdo para mostrar la ventana.
+
+**Cerrar la ventana no cierra la app** (opción por defecto): se oculta y los previews
+siguen corriendo. Para volver, usa *Show Window* o, en macOS, haz clic en el icono del
+Dock. Se puede cambiar en [Ajustes](#9-ajustes) → *Window*.
+
+Si una acción del tray falla (por ejemplo, arrancar el preview sin proyectos), la ventana
+se abre y muestra el error en una notificación.
+
+---
+
+## 9. Ajustes
+
+Se abren con **Settings** en la barra lateral o con `⌘,` (macOS) / `Ctrl+,` (Windows).
+
+![Ajustes con el resultado de Test CLI](images/settings.png)
+
+### HyperFrames CLI
+
+| Ajuste | Para qué |
+| --- | --- |
+| **Binary path override** | Ruta manual al ejecutable `hyperframes`. Vacío = buscarlo en el PATH. |
+| **Node bin directory** | Carpeta de un Node concreto (por ejemplo, de nvm) si el del sistema es antiguo. |
+| **Fall back to npx** | Si no hay CLI instalada, usar `npx --yes hyperframes@latest`. Funciona sin instalar nada, pero cada arranque es más lento. |
+
+### Preview y Window
+
+- **Open Studio in the browser when a preview starts**: abre el navegador automáticamente.
+- **Keep running in the tray when the window is closed**: ver [Tray](#8-tray--barra-de-menús).
+
+### Detected environment
+
+Muestra de dónde sacó la app el PATH (normalmente *login shell*, el mismo que tu
+terminal), qué Node y qué CLI va a usar, y la lista de carpetas del PATH. Usa
+**Re-scan PATH** si acabas de instalar algo y la app aún no lo ve.
+
+### Test CLI
+
+Ejecuta la CLI de verdad y muestra versión, binario, origen y Node. Si algo falla (CLI no
+encontrada, Node anterior a 22.19, uso de npx…), lo indica con un aviso y una
+explicación. **Es lo primero que conviene probar si algo no arranca.**
+
+Los cambios se aplican al pulsar **Save**.
+
+---
+
+## 10. Salir de la app
+
+Con **Quit & Stop All** (tray), `⌘Q`, o cerrando la ventana con *close to tray*
+desactivado, la app detiene ordenadamente **todos** sus procesos antes de salir: los
+previews liberan su puerto y los renders en curso se cancelan.
+
+Si la app se cierra de forma abrupta (un cuelgue, o forzar la salida desde el Monitor de
+Actividad):
+
+- En **macOS**, sus procesos pueden seguir vivos. La próxima vez que abras la app los
+  verás como [huérfanos](#7-procesos-huérfanos) y podrás matarlos desde allí.
+- En **Windows** se cierran automáticamente con la app.
+
+---
+
+## 11. Atajos de teclado
+
+| Atajo | Acción |
+| --- | --- |
+| `⌘,` / `Ctrl+,` | Abrir ajustes |
+| `Esc` | Cerrar el panel de huérfanos o cancelar un renombrado |
+| `Enter` | Guardar el nombre o el puerto que estás editando |
+| `⌘Q` (macOS) | Salir deteniendo todo |
+
+---
+
+## 12. Regenerar las capturas
+
+Las imágenes de este manual se generan desde la interfaz real de la app, con el backend
+simulado (`@tauri-apps/api/mocks`) y logs reales de la CLI. Si cambia la interfaz:
+
+```bash
+node scripts/manual-screenshots/capture.mjs              # todas
+node scripts/manual-screenshots/capture.mjs settings     # solo algunas
+```
+
+El script arranca Vite si no está corriendo y usa Chrome en modo headless (`$CHROME_PATH`,
+el que guarda HyperFrames en `~/.cache/hyperframes`, o Google Chrome). Las escenas
+están definidas en `scripts/manual-screenshots/harness.tsx`.

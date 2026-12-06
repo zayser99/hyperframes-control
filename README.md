@@ -7,6 +7,8 @@ lanzados fuera de la app (por ejemplo, por agentes de IA).
 
 Construida con **Tauri 2** (Rust) + **React 19** + **Vite** + **TypeScript** + **Tailwind CSS 4**.
 
+📖 **[Manual de uso con capturas](docs/manual/README.md)**
+
 ---
 
 ## Inicio rápido
@@ -109,6 +111,8 @@ En Windows los instaladores tampoco están firmados: SmartScreen mostrará
 ---
 
 ## Uso
+
+> Guía completa, paso a paso y con capturas, en el **[manual de uso](docs/manual/README.md)**.
 
 1. **Añadir un proyecto:** botón `+` de la barra lateral → selector de carpetas nativo.
    Se puede renombrar (doble clic), abrir en Finder/Explorador o quitar de la lista
@@ -240,6 +244,8 @@ src/
   types/index.ts      Interfaces TS que reflejan los DTOs de Rust
   hooks/              useProjects, useProcessEvents, useOrphans, useToasts
   components/         Sidebar, ControlBar, LogConsole, OrphanPanel, SettingsModal, …
+docs/manual/          Manual de uso (Markdown + capturas)
+scripts/manual-screenshots/  Genera las capturas del manual (backend simulado + Chrome headless)
 ```
 
 **Eventos backend → frontend:** `process-status` (estado de cada proceso),

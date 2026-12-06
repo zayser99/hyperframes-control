@@ -1,0 +1,792 @@
+{
+ "preview": [
+  {
+   "stream": "stdout",
+   "text": "┌  hyperframes preview"
+  },
+  {
+   "stream": "stdout",
+   "text": "Starting studio..."
+  },
+  {
+   "stream": "stdout",
+   "text": "Studio running"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "  Project   launch-film"
+  },
+  {
+   "stream": "stdout",
+   "text": "  Studio    http://localhost:3002/#project/launch-film"
+  },
+  {
+   "stream": "stdout",
+   "text": "  Server    http://localhost:3002"
+  },
+  {
+   "stream": "stdout",
+   "text": "  Desktop   Keep editing by chatting with Framey in the HyperFrames desktop app → https://hyperframes.studio/studio/download?src=cli"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "  Edit with your AI agent — it has HyperFrames skills installed."
+  },
+  {
+   "stream": "stdout",
+   "text": "  Changes reload automatically in the studio."
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "  Press Ctrl+C to stop"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "  Shutting down studio..."
+  }
+ ],
+ "check": [
+  {
+   "stream": "stdout",
+   "text": "◆  Checking launch-film"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: the report is saved to /Users/demo/Videos/launch-film/.hyperframes/artifacts/checks/201e5713-35ba-4d0b-966c-6ba924522dcd.json when the check ends, unless a warning says it could not be saved"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: starting Chrome"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: loading the page"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: waiting for the page to be ready"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: checking samples"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: samples 3/9"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: samples 6/9"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: samples 9/9"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: running the overlap pass"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: craft 20/80"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: craft 40/80"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: craft 60/80"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: craft 80/80"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: overlap 3/10"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: overlap 6/10"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: overlap 9/10"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: overlap 10/10"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: checking samples"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: analyze 0/3"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: analyzing the samples"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: analyze 1/3"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: analyze 2/3"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "Lint"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ◇ 0 errors, 0 warnings"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "Runtime"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ◇ 0 errors, 0 warnings"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "Layout"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ⚠ t=0s sweep_static [data-composition-id] — Nothing on screen moved under seek."
+  },
+  {
+   "stream": "stdout",
+   "text": "        Fix: If the composition is meant to be still, add `data-no-timeline` to the element with `data-composition-id`. Otherwise confirm it seeks a paused GSAP/CSS timeline under `data-*` timing attributes rather than only autoplaying."
+  },
+  {
+   "stream": "stdout",
+   "text": "  0 error(s), 1 warning(s), 0 info(s)"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "Motion"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ◇ 0 errors, 0 warnings"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "Contrast"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ◇ 5/5 text checks pass WCAG AA"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "Craft"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ◇ 0 errors, 0 warnings"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "Audio"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ℹ audio_none: The film has no sound: no clip in it plays audio."
+  },
+  {
+   "stream": "stdout",
+   "text": "    index.html [data-composition-id] t=0s"
+  },
+  {
+   "stream": "stdout",
+   "text": "  0 error(s), 0 warning(s), 1 info(s)"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "Snapshots"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ◇ disabled"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "◇  Check passed"
+  },
+  {
+   "stream": "stdout",
+   "text": "Report: /Users/demo/Videos/launch-film/.hyperframes/artifacts/checks/201e5713-35ba-4d0b-966c-6ba924522dcd.json"
+  },
+  {
+   "stream": "stdout",
+   "text": "Revision: none (unversioned)"
+  }
+ ],
+ "checkFail": [
+  {
+   "stream": "stdout",
+   "text": "◆  Checking product-explainer"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: the report is saved to /Users/demo/Videos/product-explainer/.hyperframes/artifacts/checks/b01927cf-1294-4c99-977e-08d661d09fd6.json when the check ends, unless a warning says it could not be saved"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: starting Chrome"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: loading the page"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: waiting for the page to be ready"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: checking samples"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: samples 3/9"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: samples 6/9"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: samples 9/9"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: running the overlap pass"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: craft 20/80"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: craft 40/80"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: craft 60/80"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: craft 80/80"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: overlap 3/10"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: overlap 6/10"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: overlap 9/10"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: overlap 10/10"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: checking samples"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: analyze 0/3"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: analyzing the samples"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: analyze 1/3"
+  },
+  {
+   "stream": "stderr",
+   "text": "[hyperframes] check: analyze 2/3"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "Lint"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ⚠ clip_ends_past_root_duration: <h1 id=\"title\"> runs from 0s to 14s, past the root composition's data-duration of 10s, so it is cut off in previews, posters and renders."
+  },
+  {
+   "stream": "stdout",
+   "text": "    /Users/demo/Videos/product-explainer/index.html #title t=0s"
+  },
+  {
+   "stream": "stdout",
+   "text": "    Fix: Extend the root data-duration to 14, or make <h1 id=\"title\"> end at or before 10s."
+  },
+  {
+   "stream": "stdout",
+   "text": "  0 error(s), 1 warning(s), 0 info(s)"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "Runtime"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ◇ 0 errors, 0 warnings"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "Layout"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ⚠ t=0s sweep_static [data-composition-id] — Nothing on screen moved under seek."
+  },
+  {
+   "stream": "stdout",
+   "text": "        Fix: If the composition is meant to be still, add `data-no-timeline` to the element with `data-composition-id`. Otherwise confirm it seeks a paused GSAP/CSS timeline under `data-*` timing attributes rather than only autoplaying."
+  },
+  {
+   "stream": "stdout",
+   "text": "  0 error(s), 1 warning(s), 0 info(s)"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "Motion"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ◇ 0 errors, 0 warnings"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "Contrast"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ✗ #title \"Product explainer\" 1.21:1 (need 3:1, t=0.556, 2.778, 5, 7.222, 9.444s)"
+  },
+  {
+   "stream": "stdout",
+   "text": "    Try rgb(90,90,90); source index.html"
+  },
+  {
+   "stream": "stdout",
+   "text": "  1 error(s), 0 warning(s), 0 info(s)"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "Craft"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ◇ 0 errors, 0 warnings"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "Audio"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ℹ audio_none: The film has no sound: no clip in it plays audio."
+  },
+  {
+   "stream": "stdout",
+   "text": "    index.html [data-composition-id] t=0s"
+  },
+  {
+   "stream": "stdout",
+   "text": "  0 error(s), 0 warning(s), 1 info(s)"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "Snapshots"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ◇ disabled"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "◇  Check failed"
+  },
+  {
+   "stream": "stdout",
+   "text": "Report: /Users/demo/Videos/product-explainer/.hyperframes/artifacts/checks/b01927cf-1294-4c99-977e-08d661d09fd6.json"
+  },
+  {
+   "stream": "stdout",
+   "text": "Revision: none (unversioned)"
+  }
+ ],
+ "render": [
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "◆  Rendering launch-film → /Users/demo/Videos/launch-film/renders/launch-film_2026-12-06_10-24-31.mp4"
+  },
+  {
+   "stream": "stdout",
+   "text": "   30fps · draft · auto workers (10 cores usable)"
+  },
+  {
+   "stream": "stdout",
+   "text": "   GPU: browser GPU (auto-detect)"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stderr",
+   "text": "Checking browser..."
+  },
+  {
+   "stream": "stderr",
+   "text": "Browser: cache"
+  },
+  {
+   "stream": "stdout",
+   "text": "  █░░░░░░░░░░░░░░░░░░░░░░░░  5%  Compiling composition"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ██░░░░░░░░░░░░░░░░░░░░░░░  10%  Extracting video frames"
+  },
+  {
+   "stream": "stdout",
+   "text": "  █████░░░░░░░░░░░░░░░░░░░░  20%  Processing audio tracks"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ██████░░░░░░░░░░░░░░░░░░░  25%  Starting frame capture"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ██████░░░░░░░░░░░░░░░░░░░  25%  Checking browser GPU"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ██████░░░░░░░░░░░░░░░░░░░  25%  Starting frame capture"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ██████░░░░░░░░░░░░░░░░░░░  25%  Measuring capture speed"
+  },
+  {
+   "stream": "stderr",
+   "text": "[INFO] streaming-encode gate {\"renderJobId\":\"88d2955a-e3a3-427f-81d8-4d9720d7c0c8\",\"enabled\":false,\"reason\":\"multi_worker\",\"configFlag\":true,\"durationCapEnabled\":false,\"outputFormat\":\"mp4\",\"workerCount\":5,\"durationSeconds\":10,\"maxDurationSeconds\":240}"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ██████░░░░░░░░░░░░░░░░░░░  25%  Starting frame capture"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ██████░░░░░░░░░░░░░░░░░░░  25%  Starting browsers (0/5 ready)"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ██████░░░░░░░░░░░░░░░░░░░  25%  Starting browsers (1/5 ready)"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ██████░░░░░░░░░░░░░░░░░░░  25%  Capturing frame 1/300 (5 workers)"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ███████░░░░░░░░░░░░░░░░░░  28%  Capturing frame 18/300 (5 workers)"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ████████░░░░░░░░░░░░░░░░░  32%  Capturing frame 46/300 (5 workers)"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ██████████░░░░░░░░░░░░░░░  40%  Capturing frame 98/300 (5 workers)"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ███████████░░░░░░░░░░░░░░  47%  Capturing frame 145/300 (5 workers)"
+  },
+  {
+   "stream": "stdout",
+   "text": "  █████████████░░░░░░░░░░░░  54%  Capturing frame 195/300 (5 workers)"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ███████████████░░░░░░░░░░  62%  Capturing frame 244/300 (5 workers)"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ████████████████░░░░░░░░░  67%  Capturing frame 280/300 (5 workers)"
+  },
+  {
+   "stream": "stdout",
+   "text": "  █████████████████░░░░░░░░  70%  Capturing frame 300/300 (5 workers)"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ██████████████████░░░░░░░  75%  Encoding video"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ████████████████████░░░░░  83%  Encoding frame 161/300"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ██████████████████████░░░  88%  Encoding frame 265/300"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ██████████████████████░░░  90%  Encoding frame 300/300"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ██████████████████████░░░  90%  Assembling final video"
+  },
+  {
+   "stream": "stdout",
+   "text": "  ████████████████████████░  99%  Assembling final video"
+  },
+  {
+   "stream": "stdout",
+   "text": "  █████████████████████████  100%  Render complete"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "◇  /Users/demo/Videos/launch-film/renders/launch-film_2026-12-06_10-24-31.mp4"
+  },
+  {
+   "stream": "stdout",
+   "text": "   22.0 KB · 10.0s video · rendered in 3.6s"
+  },
+  {
+   "stream": "stdout",
+   "text": "   screenshot capture · hardware gpu · compile 0.0s · extract 0.0s · audio 0.0s · probe 0.0s · setup 0.5s · capture 2.3s · encode 0.6s · assemble 0.0s"
+  },
+  {
+   "stream": "stdout",
+   "text": "   Keep editing by chatting with Framey in the HyperFrames desktop app → https://hyperframes.studio/studio/download?src=cli"
+  },
+  {
+   "stream": "stdout",
+   "text": "@hf-result {\"version\":1,\"operation\":\"render\",\"reference_background\":{\"kind\":\"solid\",\"rgb\":[0,0,0]}}"
+  }
+ ],
+ "renderFail": [
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "◆  Rendering brand-teaser → /Users/demo/Videos/brand-teaser/renders/brand-teaser_2026-12-06_11-02-17.mp4"
+  },
+  {
+   "stream": "stdout",
+   "text": "   30fps · looks (CRF 16) · auto workers (10 cores usable)"
+  },
+  {
+   "stream": "stdout",
+   "text": "   GPU: browser GPU (auto-detect)"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stderr",
+   "text": "Checking browser..."
+  },
+  {
+   "stream": "stderr",
+   "text": "Browser: cache"
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "  Lint: 2 error(s), 1 warning(s) — run `hyperframes lint` for full output."
+  },
+  {
+   "stream": "stdout",
+   "text": "  Continuing render despite lint issues. Use --strict to block errors."
+  },
+  {
+   "stream": "stdout",
+   "text": ""
+  },
+  {
+   "stream": "stdout",
+   "text": "  █░░░░░░░░░░░░░░░░░░░░░░░░  5%  Compiling composition"
+  },
+  {
+   "stream": "stdout",
+   "text": "  █░░░░░░░░░░░░░░░░░░░░░░░░  5%  Failed: Preparing the render stopped while opening the film in the browser: [FrameCapture] Composition has zero duration.\\x0a  Runtime ready: true, __player: true, __hf.seek: true, GSAP timeline: true, data-duration: not set\\x0a  → The runtime finished initializing but reported zero duration. This is permanent."
+  },
+  {
+   "stream": "stderr",
+   "text": "[WARN] Browser probe attempt failed {\"renderJobId\":\"0471e111-8107-4fc9-aa1f-7ca3ba9d237b\",\"attempt\":1,\"maxAttempts\":2,\"isTransient\":false,\"error\":\"Preparing the render stopped while opening the film in the browser: [FrameCapture] Composition has zero duration.\\n  Runtime ready: true, __player: true, __hf.seek: true, GSAP timeline: true, data-duration: not set\\n  → The runtime finished initializing but reported zero duration. This is permanent.\",\"elapsedMs\":45338}"
+  },
+  {
+   "stream": "stderr",
+   "text": "[INFO] [Render] Failure summary {\"renderJobId\":\"0471e111-8107-4fc9-aa1f-7ca3ba9d237b\",\"failedStage\":\"Compiling composition\",\"error\":\"Preparing the render stopped while opening the film in the browser: [FrameCapture] Composition has zero duration.\\n  Runtime ready: true, __player: true, __hf.seek: true, GSAP timeline: true, data-duration: not set\\n  → The runtime finished initializing but reported zero duration. This is permanent.\",\"elapsedMs\":45402,\"stageTimings\":{\"compileOnlyMs\":23},\"isTimeout\":false,\"workers\":\"auto\",\"protocolTimeout\":300000,\"observedFailedPhase\":\"browser_probe\",\"observedLastPhase\":\"browser_probe\",\"observedLastStatus\":\"error\",\"browserDiagnostics\":{\"total\":0,\"errors\":0,\"pageErrors\":0,\"requestFailed\":0,\"httpErrors\":0,\"navigationStarts\":0,\"navigationFailures\":0,\"consoleErrors\":0,\"consoleWarnings\":0},\"browserConsoleErrors\":[]}"
+  },
+  {
+   "stream": "stderr",
+   "text": ""
+  },
+  {
+   "stream": "stderr",
+   "text": "✗  Render failed"
+  },
+  {
+   "stream": "stderr",
+   "text": ""
+  },
+  {
+   "stream": "stderr",
+   "text": "   Preparing the render stopped while opening the film in the browser: [FrameCapture] Composition has zero duration."
+  },
+  {
+   "stream": "stderr",
+   "text": "     Runtime ready: true, __player: true, __hf.seek: true, GSAP timeline: true, data-duration: not set"
+  },
+  {
+   "stream": "stderr",
+   "text": "     → The runtime finished initializing but reported zero duration. This is permanent."
+  },
+  {
+   "stream": "stderr",
+   "text": "   Try --docker for containerized rendering"
+  },
+  {
+   "stream": "stderr",
+   "text": ""
+  }
+ ]
+}
