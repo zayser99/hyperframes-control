@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
-  Clapperboard,
   FolderOpen,
   FolderPlus,
   Ghost,
@@ -49,7 +48,7 @@ export function Sidebar({
   return (
     <aside className="flex h-full w-64 shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-900/40">
       <header className="flex items-center gap-2 px-4 pt-4 pb-3">
-        <Clapperboard className="size-4 text-emerald-400" />
+        <img src="/logo.png" alt="" className="size-5 rounded-[5px]" draggable={false} />
         <span className="text-sm font-semibold tracking-tight text-zinc-100">HyperFrames Control</span>
       </header>
 

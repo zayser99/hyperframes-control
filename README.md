@@ -9,6 +9,20 @@ Construida con **Tauri 2** (Rust) + **React 19** + **Vite** + **TypeScript** + *
 
 ---
 
+## Inicio rápido
+
+```bash
+pnpm add -g hyperframes   # CLI global (recomendado; si no, la app usa npx)
+brew install ffmpeg       # solo si vas a renderizar (macOS)
+pnpm install
+pnpm tauri dev
+```
+
+En la app: **+** para añadir la carpeta de un proyecto HyperFrames → **Start Preview**.
+Si algo no arranca, abre **Settings → Test CLI** para ver qué binario, versión y Node detecta.
+
+---
+
 ## Requisitos
 
 | Herramienta | Versión | Notas |
@@ -139,6 +153,32 @@ de inicio).
 daemon `warmCheck.js` que mantiene un Chrome caliente unos 5 minutos (los checks
 siguientes tardan unos 2 s en vez de unos 9 s). La app lo muestra aparte como
 *Helper* y no lo cuenta en el badge.
+
+---
+
+## Solución de problemas
+
+| Síntoma | Causa probable | Solución |
+| --- | --- | --- |
+| *HyperFrames CLI not found* | No hay `hyperframes` en el PATH y el fallback a npx está desactivado | `pnpm add -g hyperframes`, o activa el fallback, o indica la ruta en **Settings** |
+| **Test CLI** avisa de la versión de Node | Node anterior a 22.19 | Actualiza Node, o indica en **Settings** una carpeta con un Node más nuevo |
+| La app no encuentra `node` / `hyperframes` si la abres desde Finder, pero sí desde la terminal | El PATH viene de un archivo que la shell de login no carga | **Settings → Re-scan PATH**; si no basta, indica las rutas a mano |
+| El preview tarda varios segundos en mostrar la URL | Se está usando npx, que consulta el registro de npm en cada arranque | Instala la CLI globalmente |
+| Render: *FFmpeg not found* | Falta FFmpeg / FFprobe | `brew install ffmpeg` (macOS) o añádelo al PATH (Windows) |
+| El preview usa otro puerto distinto del configurado | El puerto estaba ocupado; la CLI salta al siguiente libre | Revisa el panel de huérfanos: suele ser un preview que quedó vivo |
+| Hay un badge ámbar de huérfanos | Previews o renders lanzados por un agente, otra terminal o un crash de la app | Panel de huérfanos → **Kill** o **Kill All Orphans** |
+| Aparece un *Helper* (`warm check`) en el panel | Lo deja `hyperframes check` a propósito para acelerar el siguiente check | Nada que hacer: se cierra solo a los ~5 minutos |
+| La ventana se cierra pero la app sigue corriendo | *Close to tray* está activado (por defecto) | Usa **Quit & Stop All** en el tray, o desactívalo en **Settings** |
+
+## Limitaciones conocidas
+
+- **macOS / Linux:** si la app muere de forma abrupta (`kill -9`, crash), sus procesos
+  sobreviven y aparecen como huérfanos. Las salidas normales (Quit, ⌘Q, cerrar,
+  Ctrl+C, `SIGTERM`) sí los detienen.
+- **Windows:** el código compila, pero no se ha probado en una máquina Windows real.
+- Los bundles **no están firmados** ni notarizados.
+- El panel de huérfanos solo ve procesos del usuario actual; no puede matar procesos
+  de otros usuarios.
 
 ---
 
