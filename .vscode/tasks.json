@@ -1,0 +1,108 @@
+{
+  // Run with ⌘⇧B (default build task) or "Tasks: Run Task".
+  "version": "2.0.0",
+  "tasks": [
+    // ---- Frontend (Vite) --------------------------------------------------
+    {
+      // Background dev server on :1420; used as preLaunchTask by the LLDB debug configs.
+      "label": "ui:dev",
+      "type": "shell",
+      "command": "pnpm dev",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "vite",
+        "pattern": { "regexp": "^__never_matches__$" },
+        "background": {
+          // Active from the start; "ready in" marks the server as up. (Vite prints
+          // "VITE vX ready in N ms" on one line, so it can't be the begin marker too.)
+          "activeBegins": true,
+          "beginsPattern": "^\\$ vite",
+          "endsPattern": "ready in"
+        }
+      },
+      "presentation": { "reveal": "silent", "panel": "dedicated" }
+    },
+    {
+      // Stops ui:dev when a debug session ends (postDebugTask).
+      "label": "ui:dev:stop",
+      "command": "${input:terminateUiDev}",
+      "problemMatcher": []
+    },
+    {
+      "label": "ui:build",
+      "type": "shell",
+      "command": "pnpm build",
+      "problemMatcher": ["$tsc"],
+      "presentation": { "reveal": "silent" }
+    },
+
+    // ---- Tauri app ----------------------------------------------------------
+    {
+      "label": "tauri:dev",
+      "detail": "Run the app with hot reload (pnpm tauri dev)",
+      "type": "shell",
+      "command": "pnpm tauri dev",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "tauri:build",
+      "detail": "Release bundle for this machine (.app + .dmg)",
+      "type": "shell",
+      "command": "pnpm tauri build",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": [
+        { "base": "$rustc", "fileLocation": ["autoDetect", "${workspaceFolder}/src-tauri"] },
+        "$tsc"
+      ],
+      "presentation": { "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "tauri:build:universal",
+      "detail": "Release bundle for Intel + Apple Silicon",
+      "type": "shell",
+      "command": "pnpm tauri build --target universal-apple-darwin",
+      "group": "build",
+      "problemMatcher": [
+        { "base": "$rustc", "fileLocation": ["autoDetect", "${workspaceFolder}/src-tauri"] },
+        "$tsc"
+      ],
+      "presentation": { "panel": "dedicated", "clear": true }
+    },
+
+    // ---- Rust backend -------------------------------------------------------
+    {
+      "label": "cargo:check",
+      "type": "shell",
+      "command": "cargo check",
+      "options": { "cwd": "${workspaceFolder}/src-tauri" },
+      "group": "build",
+      "problemMatcher": { "base": "$rustc", "fileLocation": ["autoDetect", "${workspaceFolder}/src-tauri"] }
+    },
+    {
+      "label": "cargo:test",
+      "detail": "Unit tests (the ignored e2e tests need HF_TEST_PROJECT, see README)",
+      "type": "shell",
+      "command": "cargo test",
+      "options": { "cwd": "${workspaceFolder}/src-tauri" },
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": { "base": "$rustc", "fileLocation": ["autoDetect", "${workspaceFolder}/src-tauri"] }
+    },
+    {
+      "label": "check:all",
+      "detail": "Typecheck + build the frontend and check the backend",
+      "dependsOn": ["ui:build", "cargo:check"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "terminateUiDev",
+      "type": "command",
+      "command": "workbench.action.tasks.terminate",
+      "args": "ui:dev"
+    }
+  ]
+}

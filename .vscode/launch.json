@@ -1,0 +1,53 @@
+{
+  // F5 runs the selected configuration (Run and Debug panel).
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // No extension needed: runs `pnpm tauri dev` in a terminal. Stop (⇧F5)
+      // shuts the app down cleanly, stopping any preview it started.
+      "name": "Tauri: Dev",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "pnpm tauri dev",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      // Rust breakpoints. Requires the CodeLLDB extension (vadimcn.vscode-lldb).
+      // Vite is started by the preLaunchTask; frontend changes still hot-reload,
+      // Rust changes need a restart (⇧⌘F5).
+      "name": "Tauri: Debug Rust",
+      "type": "lldb",
+      "request": "launch",
+      "cargo": {
+        "args": ["build", "--manifest-path=${workspaceFolder}/src-tauri/Cargo.toml"],
+        "filter": { "name": "hyperframes-control", "kind": "bin" }
+      },
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "RUST_BACKTRACE": "1"
+        // "HFC_DEV_AUTOSTART_PREVIEW": "1"  // start the active project's preview at launch
+      },
+      "sourceLanguages": ["rust"],
+      "preLaunchTask": "ui:dev",
+      "postDebugTask": "ui:dev:stop"
+    },
+    {
+      // Release-optimized binary serving the built frontend (no dev server).
+      "name": "Tauri: Debug Rust (release)",
+      "type": "lldb",
+      "request": "launch",
+      "cargo": {
+        "args": [
+          "build",
+          "--release",
+          "--features=tauri/custom-protocol",
+          "--manifest-path=${workspaceFolder}/src-tauri/Cargo.toml"
+        ],
+        "filter": { "name": "hyperframes-control", "kind": "bin" }
+      },
+      "cwd": "${workspaceFolder}",
+      "sourceLanguages": ["rust"],
+      "preLaunchTask": "ui:build"
+    }
+  ]
+}

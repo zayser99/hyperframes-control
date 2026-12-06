@@ -53,6 +53,17 @@ cargo check --manifest-path src-tauri/Cargo.toml    # comprobar el backend
 cargo test  --manifest-path src-tauri/Cargo.toml    # tests unitarios
 ```
 
+### VS Code
+
+La carpeta `.vscode/` trae todo listo:
+
+- **F5 → "Tauri: Dev":** ejecuta `pnpm tauri dev`. No necesita extensiones.
+- **F5 → "Tauri: Debug Rust":** breakpoints en el backend. Requiere la extensión
+  **CodeLLDB** (VS Code la sugiere al abrir el proyecto). Arranca Vite solo y lo detiene
+  al terminar.
+- **⌘⇧B:** `pnpm tauri build`. El resto de tareas está en *Terminal → Run Task*:
+  `tauri:build:universal`, `cargo:check`, `cargo:test`, `check:all`…
+
 ## Empaquetado
 
 ```bash
