@@ -8,6 +8,7 @@ import type {
   AppErrorKind,
   AppSettings,
   CliTestResult,
+  CreateProjectRequest,
   EnvironmentInfo,
   LogLine,
   OrphanKillReport,
@@ -62,6 +63,8 @@ export const api = {
   // -- Projects ------------------------------------------------------------
   listProjects: () => invoke<ProjectView[]>("list_projects"),
   addProject: (path: string) => invoke<ProjectView>("add_project", { path }),
+  /** Runs `hyperframes init`, adds the project and makes it active. */
+  createProject: (request: CreateProjectRequest) => invoke<ProjectView>("create_project", { request }),
   renameProject: (id: string, name: string) =>
     invoke<ProjectView>("rename_project", { id, name }),
   setProjectPort: (id: string, port: number | null) =>

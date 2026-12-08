@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, confirmDialog, pickDirectory } from "../services/tauri";
-import type { ProjectView } from "../types";
+import type { CreateProjectRequest, ProjectView } from "../types";
 import { pushToast, toastError } from "./useToasts";
 
 export interface UseProjects {
@@ -11,6 +11,8 @@ export interface UseProjects {
   loading: boolean;
   selectProject: (id: string) => Promise<void>;
   addProjectFromPicker: () => Promise<void>;
+  /** Scaffolds a project with `hyperframes init`; throws the backend error on failure. */
+  createProject: (request: CreateProjectRequest) => Promise<ProjectView>;
   renameProject: (id: string, name: string) => Promise<boolean>;
   removeProject: (id: string) => Promise<void>;
   revealProject: (id: string) => Promise<void>;
@@ -60,6 +62,14 @@ export function useProjects(): UseProjects {
     } catch (error) {
       toastError("Could not select project", error);
     }
+  }, []);
+
+  const createProject = useCallback(async (request: CreateProjectRequest) => {
+    const project = await api.createProject(request);
+    setProjects((list) => upsert(list, project));
+    setActiveId(project.id);
+    pushToast("success", `Created ${project.name}`, project.path);
+    return project;
   }, []);
 
   const addProjectFromPicker = useCallback(async () => {
@@ -147,6 +157,7 @@ export function useProjects(): UseProjects {
     loading,
     selectProject,
     addProjectFromPicker,
+    createProject,
     renameProject,
     removeProject,
     revealProject,

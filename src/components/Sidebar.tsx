@@ -5,6 +5,7 @@ import {
   FolderPlus,
   Ghost,
   Pencil,
+  Plus,
   Settings,
   Trash2,
 } from "lucide-react";
@@ -19,6 +20,8 @@ interface SidebarProps {
   loading: boolean;
   onSelect: (id: string) => void;
   onAdd: () => void;
+  /** Opens the New project form (`hyperframes init`). */
+  onCreate: () => void;
   onRename: (id: string, name: string) => Promise<boolean>;
   onRemove: (id: string) => void;
   onReveal: (id: string) => void;
@@ -37,6 +40,7 @@ export function Sidebar({
   loading,
   onSelect,
   onAdd,
+  onCreate,
   onRename,
   onRemove,
   onReveal,
@@ -54,14 +58,24 @@ export function Sidebar({
 
       <div className="flex items-center justify-between px-4 pb-2">
         <span className="text-[11px] font-medium tracking-wider text-zinc-500 uppercase">Projects</span>
-        <button
-          type="button"
-          onClick={onAdd}
-          title="Add project folder"
-          className="rounded p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
-        >
-          <FolderPlus className="size-4" />
-        </button>
+        <div className="flex items-center gap-0.5">
+          <button
+            type="button"
+            onClick={onCreate}
+            title="New project"
+            className="rounded p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+          >
+            <Plus className="size-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onAdd}
+            title="Add existing project folder"
+            className="rounded p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+          >
+            <FolderPlus className="size-4" />
+          </button>
+        </div>
       </div>
 
       <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
@@ -70,13 +84,22 @@ export function Sidebar({
         ) : projects.length === 0 ? (
           <div className="mx-2 mt-2 rounded-lg border border-dashed border-zinc-800 p-4 text-center">
             <p className="text-xs text-zinc-400">No projects yet.</p>
-            <button
-              type="button"
-              onClick={onAdd}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-zinc-800 px-2.5 py-1.5 text-xs font-medium text-zinc-100 transition hover:bg-zinc-700"
-            >
-              <FolderPlus className="size-3.5" /> Add folder
-            </button>
+            <div className="mt-3 flex flex-col items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onCreate}
+                className="inline-flex items-center gap-1.5 rounded-md bg-zinc-800 px-2.5 py-1.5 text-xs font-medium text-zinc-100 transition hover:bg-zinc-700"
+              >
+                <Plus className="size-3.5" /> New project
+              </button>
+              <button
+                type="button"
+                onClick={onAdd}
+                className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs text-zinc-400 transition hover:text-zinc-100"
+              >
+                <FolderPlus className="size-3.5" /> Add existing folder
+              </button>
+            </div>
           </div>
         ) : (
           <ul className="space-y-0.5">

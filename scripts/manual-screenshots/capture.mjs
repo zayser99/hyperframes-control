@@ -35,6 +35,8 @@ const SCENES = [
   "orphans-badge",
   "orphans",
   "settings",
+  "new-project",
+  "new-project-error",
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

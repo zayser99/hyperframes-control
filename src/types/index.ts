@@ -40,6 +40,29 @@ export interface ProjectView extends Project {
   looksLikeProject: boolean;
 }
 
+/** `hyperframes init --resolution` presets. */
+export type ProjectResolution =
+  | "landscape"
+  | "portrait"
+  | "square"
+  | "landscape-1440p"
+  | "portrait-1440p"
+  | "square-1440p"
+  | "landscape-4k"
+  | "portrait-4k"
+  | "square-4k";
+
+/** Mirrors `CreateProjectRequest` in models.rs. */
+export interface CreateProjectRequest {
+  parentDir: string;
+  name: string;
+  resolution: ProjectResolution;
+  /** Registry example; null or "blank" = the blank starter. */
+  example: string | null;
+  tailwind: boolean;
+  installSkills: boolean;
+}
+
 export interface AppSettings {
   cliPathOverride: string | null;
   nodeBinDirOverride: string | null;

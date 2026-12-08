@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { AlertTriangle, FolderOpen, FolderPlus } from "lucide-react";
+import { AlertTriangle, FolderOpen, FolderPlus, Plus } from "lucide-react";
 import { ControlBar } from "./components/ControlBar";
 import { LogConsole } from "./components/LogConsole";
+import { NewProjectModal } from "./components/NewProjectModal";
 import { OrphanPanel } from "./components/OrphanPanel";
 import { Sidebar } from "./components/Sidebar";
 import { SettingsModal } from "./components/SettingsModal";
@@ -28,6 +29,7 @@ function App() {
   const allProcesses = useAllProcesses();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [orphansOpen, setOrphansOpen] = useState(false);
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
   const orphans = useOrphans(orphansOpen);
 
   // Errors from native actions (tray menu) surface as toasts.
@@ -73,6 +75,7 @@ function App() {
         loading={projects.loading}
         onSelect={(id) => void projects.selectProject(id)}
         onAdd={() => void projects.addProjectFromPicker()}
+        onCreate={() => setNewProjectOpen(true)}
         onRename={projects.renameProject}
         onRemove={(id) => void projects.removeProject(id)}
         onReveal={(id) => void projects.revealProject(id)}
@@ -90,11 +93,21 @@ function App() {
             onSetPort={(port) => projects.setProjectPort(projects.activeProject!.id, port)}
           />
         ) : (
-          <EmptyWorkspace loading={projects.loading} onAdd={() => void projects.addProjectFromPicker()} />
+          <EmptyWorkspace
+            loading={projects.loading}
+            onAdd={() => void projects.addProjectFromPicker()}
+            onCreate={() => setNewProjectOpen(true)}
+          />
         )}
       </main>
 
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <NewProjectModal
+        open={newProjectOpen}
+        onClose={() => setNewProjectOpen(false)}
+        projects={projects.projects}
+        onCreate={projects.createProject}
+      />
       <OrphanPanel
         open={orphansOpen}
         onClose={() => setOrphansOpen(false)}
@@ -106,18 +119,27 @@ function App() {
   );
 }
 
-function EmptyWorkspace({ loading, onAdd }: { loading: boolean; onAdd: () => void }) {
+function EmptyWorkspace({ loading, onAdd, onCreate }: { loading: boolean; onAdd: () => void; onCreate: () => void }) {
   if (loading) return null;
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-      <p className="text-sm text-zinc-400">Add a HyperFrames project folder to get started.</p>
-      <button
-        type="button"
-        onClick={onAdd}
-        className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-emerald-500"
-      >
-        <FolderPlus className="size-4" /> Add project
-      </button>
+      <p className="text-sm text-zinc-400">Create a new HyperFrames project, or add one you already have.</p>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onCreate}
+          className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-emerald-500"
+        >
+          <Plus className="size-4" /> New project
+        </button>
+        <button
+          type="button"
+          onClick={onAdd}
+          className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 px-3 py-1.5 text-sm text-zinc-200 transition hover:bg-zinc-800"
+        >
+          <FolderPlus className="size-4" /> Add existing folder
+        </button>
+      </div>
     </div>
   );
 }

@@ -171,6 +171,8 @@ interface Scene {
   processes: ProcessSnapshot[];
   logs: () => LogLine[];
   orphans: OrphanProcess[];
+  /** When set, `create_project` fails with this backend error. */
+  createError?: string;
   /** UI steps after the first render (clicks, typing). */
   act?: () => Promise<void>;
 }
@@ -348,6 +350,22 @@ const SCENES: Record<string, Scene> = {
     orphans: ORPHANS,
   },
 
+  "new-project": {
+    ...base,
+    act: () => fillNewProject("summer-launch", "Portrait", "warm-grain"),
+  },
+
+  "new-project-error": {
+    ...base,
+    // Real CLI output for an example that is not in the registry.
+    createError:
+      'hyperframes init failed (exit code 1): Failed to scaffold example "warm-grian": Item "warm-grian" not found in registry. Available: decision-tree, kinetic-type, nyt-graph, play-mode, product-promo, swiss-grid, vignelli, warm-grain Use --example blank for offline use.',
+    act: async () => {
+      await fillNewProject("summer-launch", "Portrait", "__custom", "warm-grian");
+      await clickButton("Create project");
+    },
+  },
+
   settings: {
     ...base,
     act: async () => {
@@ -409,6 +427,20 @@ async function typeInto(selector: string, text: string) {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
+async function fillNewProject(name: string, shape: string, example: string, customExample?: string) {
+  (await waitFor(() => document.querySelector<HTMLButtonElement>('button[title="New project"]'))).click();
+  await typeInto('input[placeholder="my-video"]', name);
+  await clickButton(shape);
+  const select = await waitFor(() => document.querySelector<HTMLSelectElement>("form select"));
+  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(select, example);
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+  if (customExample) {
+    await sleep(50);
+    await typeInto('input[placeholder="example-name"]', customExample);
+  }
+  await sleep(100);
+}
+
 function setRenderPrefs(quality: string, format: string) {
   window.localStorage.setItem("hfc.renderOptions", JSON.stringify({ quality, format }));
 }
@@ -453,6 +485,8 @@ mockIPC(
         return ENV;
       case "test_cli":
         return TEST_RESULT;
+      case "create_project":
+        return Promise.reject({ kind: "process", message: scene.createError ?? "not available in screenshots" });
       default:
         return null; // dialogs, opener, start/stop: no-ops in screenshots
     }

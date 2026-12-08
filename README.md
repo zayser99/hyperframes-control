@@ -1,7 +1,7 @@
 # HyperFrames Control
 
 Utilidad de escritorio ligera (macOS y Windows) para controlar manualmente la CLI
-`hyperframes`: arrancar y detener el **preview**, ejecutar **check** y **render**,
+`hyperframes`: **crear proyectos**, arrancar y detener el **preview**, ejecutar **check** y **render**,
 ver los logs en tiempo real, y detectar y matar procesos `hyperframes` **huérfanos**
 lanzados fuera de la app (por ejemplo, por agentes de IA).
 
@@ -114,26 +114,30 @@ En Windows los instaladores tampoco están firmados: SmartScreen mostrará
 
 > Guía completa, paso a paso y con capturas, en el **[manual de uso](docs/manual/README.md)**.
 
-1. **Añadir un proyecto:** botón `+` de la barra lateral → selector de carpetas nativo.
+1. **Crear un proyecto:** botón **+** de la barra lateral → **New project**. Ejecuta
+   `hyperframes init` con nombre, ubicación, formato (horizontal, vertical o cuadrado;
+   1080p, 1440p o 4K), plantilla de ejemplo y opciones (Tailwind, *skills* para agentes,
+   arrancar el preview al terminar).
+2. **Añadir un proyecto existente:** icono de carpeta de la barra lateral → selector de carpetas nativo.
    Se puede renombrar (doble clic), abrir en Finder/Explorador o quitar de la lista
    (los archivos del disco no se tocan nunca).
-2. **Preview:** *Start Preview* lanza `hyperframes preview` en la carpeta del proyecto.
+3. **Preview:** *Start Preview* lanza `hyperframes preview` en la carpeta del proyecto.
    Cuando aparece la URL de Studio se activan **Open in Browser** y **Copy URL**.
    El puerto preferido se edita en la cabecera (por defecto 3002; si está ocupado, la
    CLI salta sola al siguiente libre).
-3. **Check:** *Run Check* muestra **Passed / Failed** según el código de salida.
-4. **Render:** elige calidad (`draft`, `looks`, `delivery`) y formato (`mp4`, `webm`,
+4. **Check:** *Run Check* muestra **Passed / Failed** según el código de salida.
+5. **Render:** elige calidad (`draft`, `looks`, `delivery`) y formato (`mp4`, `webm`,
    `mov`, `gif`). Hay barra de progreso con etapa, **Cancel Render**, y **Reveal Output**
    al terminar. El archivo se guarda en `<proyecto>/renders/<carpeta>_<fecha>_<hora>.<ext>`.
-5. **Consola de logs:** pestañas *All / Preview / Check / Render / Errors*, búsqueda con
+6. **Consola de logs:** pestañas *All / Preview / Check / Render / Errors*, búsqueda con
    resaltado, auto-scroll (se desactiva solo al subir) y botón de limpiar. Guarda
    como máximo 2.000 líneas por proyecto y canal.
-6. **Procesos huérfanos:** el badge ámbar de la barra lateral cuenta procesos
+7. **Procesos huérfanos:** el badge ámbar de la barra lateral cuenta procesos
    `hyperframes` que la app no lanzó. El panel permite **Kill** o **Kill All Orphans**.
-7. **Tray / barra de menús:** el icono indica si hay un preview corriendo. El menú
+8. **Tray / barra de menús:** el icono indica si hay un preview corriendo. El menú
    ofrece estado, *Start/Stop Preview* del proyecto activo, *Open Preview URL*,
    *Show Window* y *Quit & Stop All*.
-8. **Settings** (`⌘,` / `Ctrl+,`): ruta manual del binario `hyperframes`, carpeta
+9. **Settings** (`⌘,` / `Ctrl+,`): ruta manual del binario `hyperframes`, carpeta
    de Node opcional, fallback a npx, abrir el navegador al arrancar el preview,
    seguir en el tray al cerrar la ventana, y **Test CLI** (muestra binario, versión,
    Node y avisos).
@@ -238,6 +242,7 @@ src-tauri/src/
   process_manager.rs  Ciclo de vida de preview/check/render, logs y URL
   process_tree.rs     Inspección y cierre del árbol de procesos (multiplataforma)
   orphan_scanner.rs   Detección y cierre de procesos hyperframes externos
+  project_creator.rs  Creación de proyectos con `hyperframes init` (validación, límite de tiempo, limpieza)
   tray.rs             Icono y menú del tray / barra de menús
 src/
   services/tauri.ts   Wrappers IPC tipados y listeners de eventos

@@ -5,11 +5,12 @@
 
 use crate::env_resolver::{self, EnvResolver};
 use crate::models::{
-    AppError, AppResult, AppSettings, CliResolution, CliTestResult, EnvironmentInfo,
-    OrphanKillReport, OrphanProcess, OrphanTarget, ProcessKind, ProcessSnapshot, ProjectView,
+    AppError, AppResult, AppSettings, CliResolution, CliTestResult, CreateProjectRequest,
+    EnvironmentInfo, OrphanKillReport, OrphanProcess, OrphanTarget, ProcessKind, ProcessSnapshot, ProjectView,
     RenderOptions,
 };
 use crate::orphan_scanner;
+use crate::project_creator;
 use crate::process_manager::{self, ProcessManager, StartRequest};
 use crate::storage::Storage;
 use crate::tray;
@@ -86,6 +87,25 @@ pub fn list_projects(storage: State<'_, Storage>) -> Vec<ProjectView> {
 #[tauri::command]
 pub fn add_project(path: String, app: AppHandle, storage: State<'_, Storage>) -> AppResult<ProjectView> {
     let project = storage.add_project(&path)?;
+    tray::request_refresh(&app);
+    Ok(project)
+}
+
+/// Scaffolds a new project with `hyperframes init` in `parent_dir/name`, adds it
+/// to the list and makes it the active project.
+#[tauri::command]
+pub async fn create_project(
+    request: CreateProjectRequest,
+    app: AppHandle,
+    env: State<'_, EnvResolver>,
+    storage: State<'_, Storage>,
+) -> AppResult<ProjectView> {
+    let prepared = project_creator::prepare(&request)?;
+    let (_, path_entries, cli) = prepare_cli(&env, &storage).await?;
+    project_creator::run(&prepared, &cli, &path_entries).await?;
+    let project = storage.add_project(&prepared.target.to_string_lossy())?;
+    storage.set_active_project(Some(project.project.id.clone()))?;
+    let project = storage.touch_project(&project.project.id)?;
     tray::request_refresh(&app);
     Ok(project)
 }

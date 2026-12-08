@@ -1,6 +1,6 @@
 # Manual de uso — HyperFrames Control
 
-Guía paso a paso de la app: proyectos, preview, check, render, consola de logs,
+Guía paso a paso de la app: crear y gestionar proyectos, preview, check, render, consola de logs,
 procesos huérfanos, tray y ajustes.
 
 > Las capturas usan proyectos de ejemplo (`/Users/demo/Videos/…`). Los logs que se ven
@@ -10,7 +10,7 @@ procesos huérfanos, tray y ajustes.
 ## Índice
 
 1. [La ventana principal](#1-la-ventana-principal)
-2. [Añadir y gestionar proyectos](#2-añadir-y-gestionar-proyectos)
+2. [Crear, añadir y gestionar proyectos](#2-crear-añadir-y-gestionar-proyectos)
 3. [Preview](#3-preview)
 4. [Check](#4-check)
 5. [Render](#5-render)
@@ -30,7 +30,7 @@ procesos huérfanos, tray y ajustes.
 
 | Zona | Qué contiene |
 | --- | --- |
-| **Barra lateral** (izquierda) | Lista de proyectos con su punto de estado, botón para añadir carpetas y, abajo, **Orphan processes** y **Settings**. |
+| **Barra lateral** (izquierda) | Lista de proyectos con su punto de estado, botones **+** (nuevo proyecto) y de carpeta (añadir uno existente) y, abajo, **Orphan processes** y **Settings**. |
 | **Cabecera** | Nombre y ruta del proyecto activo (clic en la ruta para abrir la carpeta) y el **puerto** del preview. |
 | **Barra de control** | Botones de **Preview**, **Check** y **Render** con su estado. |
 | **Consola** | Logs en tiempo real de los tres procesos, con pestañas y búsqueda. |
@@ -48,14 +48,58 @@ El punto junto a cada proyecto (y junto al estado del preview) resume lo que est
 
 ---
 
-## 2. Añadir y gestionar proyectos
+## 2. Crear, añadir y gestionar proyectos
 
 ![Primer arranque, sin proyectos](images/welcome.png)
 
-La primera vez la lista está vacía. Pulsa **Add project** (o el icono de carpeta junto a
-*Projects*) y elige la carpeta de un proyecto HyperFrames: la que contiene `index.html`
-o `hyperframes.json`. Si la carpeta no parece un proyecto, la app lo avisa con una banda
-ámbar, pero te deja añadirla igualmente.
+La primera vez la lista está vacía y hay dos caminos:
+
+- **New project** (o el botón **+** junto a *Projects*): crea un proyecto desde cero.
+- **Add existing folder** (o el icono de carpeta): añade un proyecto que ya tienes, la
+  carpeta que contiene `index.html` o `hyperframes.json`. Si la carpeta no parece un
+  proyecto, la app lo avisa con una banda ámbar, pero te deja añadirla igualmente.
+
+### Crear un proyecto nuevo
+
+![Formulario New project](images/new-project.png)
+
+La app ejecuta por ti `hyperframes init`, el mismo comando que usarías en la terminal.
+Rellena:
+
+| Campo | Qué hace |
+| --- | --- |
+| **Name** | Nombre del proyecto y de su carpeta. Admite espacios; no admite `/ \ : * ? " < > \|` ni empezar por `.` o `-`. |
+| **Location** | Carpeta donde se creará. La flecha de debajo muestra la ruta final. La primera vez propone la carpeta de tu último proyecto; después, la última que usaste. |
+| **Canvas** | Forma del vídeo: **Landscape** (16:9), **Portrait** (9:16, vertical para móvil y redes) o **Square** (1:1); y tamaño: **1080p**, **1440p** o **4K**. Al lado se ven los píxeles exactos. |
+| **Starter** | **Blank** (lienzo vacío, funciona sin internet) o uno de los ejemplos del *registry* de HyperFrames (*Warm grain*, *Swiss grid*, *Kinetic type*…), que se descargan. *Other* permite escribir el nombre de un ejemplo que no esté en la lista. |
+| **Add Tailwind CSS** | Añade soporte de Tailwind a la composición. |
+| **Install the HyperFrames skills for AI agents** | Instala las *skills* de HyperFrames de forma global (`~/.claude/skills`, `~/.agents/skills`) para que agentes como Claude Code sepan editar el vídeo. Desactivado por defecto: no toca nada fuera del proyecto. |
+| **Start preview when ready** | Arranca el preview en cuanto se crea el proyecto. |
+
+Pulsa **Create project** (o `Enter`). En uno o dos segundos el proyecto aparece en la
+lista, queda seleccionado y, si lo marcaste, su preview arranca. La app recuerda la
+ubicación y las opciones para la próxima vez.
+
+Equivale a este comando (con las opciones de la captura):
+
+```bash
+cd /Users/demo/Videos
+hyperframes init summer-launch --non-interactive --resolution portrait --example warm-grain --skip-skills
+```
+
+Archivos que crea: `index.html` (la composición), `hyperframes.json`, `meta.json`,
+`package.json`, y `AGENTS.md` / `CLAUDE.md` con instrucciones para agentes. Los
+ejemplos añaden además `compositions/` y `assets/`.
+
+![Error al crear: ejemplo inexistente](images/new-project-error.png)
+
+Si algo falla, el formulario se queda abierto con el motivo que da la CLI, para que
+corrijas y vuelvas a intentarlo. En la captura, un error tipográfico en el nombre del
+ejemplo: la CLI responde con la lista de ejemplos disponibles. Si la creación falla, la
+app **borra la carpeta a medio crear**, siempre que la haya creado ella. Tampoco crea
+nada en una carpeta que ya existe con contenido: lo rechaza antes de empezar.
+
+### Gestionar proyectos
 
 Al pasar el ratón sobre un proyecto aparecen sus acciones:
 

@@ -466,6 +466,28 @@ pub struct OrphanKillReport {
 // Helpers
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// New projects (`hyperframes init`)
+// ---------------------------------------------------------------------------
+
+/// Everything `create_project` needs to scaffold a project with `hyperframes init`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateProjectRequest {
+    /// Existing folder the project folder is created in.
+    pub parent_dir: String,
+    /// Project and folder name.
+    pub name: String,
+    /// `--resolution` preset (landscape, portrait, square, …-4k, …-1440p).
+    pub resolution: String,
+    /// `--example`; `None` or "blank" = the CLI's blank starter (works offline).
+    pub example: Option<String>,
+    /// `--tailwind`.
+    pub tailwind: bool,
+    /// Let init install the HyperFrames AI skills globally (otherwise `--skip-skills`).
+    pub install_skills: bool,
+}
+
 /// Current UNIX time in milliseconds (0 if the clock is before the epoch).
 pub fn now_millis() -> u64 {
     SystemTime::now()

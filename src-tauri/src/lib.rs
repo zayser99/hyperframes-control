@@ -10,6 +10,7 @@ mod models;
 mod orphan_scanner;
 mod process_manager;
 mod process_tree;
+mod project_creator;
 mod storage;
 mod tray;
 
@@ -71,6 +72,7 @@ pub fn run() {
             commands::set_active_project,
             commands::list_projects,
             commands::add_project,
+            commands::create_project,
             commands::rename_project,
             commands::set_project_port,
             commands::touch_project,
