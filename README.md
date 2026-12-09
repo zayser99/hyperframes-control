@@ -1,7 +1,7 @@
 # HyperFrames Control
 
 Utilidad de escritorio ligera (macOS y Windows) para controlar manualmente la CLI
-`hyperframes`: **crear proyectos**, arrancar y detener el **preview**, ejecutar **check** y **render**,
+`hyperframes`: **comprobar el sistema**, **crear proyectos** (también desde un vídeo o un audio, o soltando una carpeta), arrancar y detener el **preview**, ejecutar **check** y **render**,
 ver los logs en tiempo real, y detectar y matar procesos `hyperframes` **huérfanos**
 lanzados fuera de la app (por ejemplo, por agentes de IA).
 
@@ -114,30 +114,45 @@ En Windows los instaladores tampoco están firmados: SmartScreen mostrará
 
 > Guía completa, paso a paso y con capturas, en el **[manual de uso](docs/manual/README.md)**.
 
-1. **Crear un proyecto:** botón **+** de la barra lateral → **New project**. Ejecuta
+1. **Comprobación del sistema:** en el primer arranque, *System check* ejecuta
+   `hyperframes doctor` y muestra qué falta (Node.js, FFmpeg, Chrome…). Para cada
+   problema ofrece un arreglo en un clic (descargar Chrome), el comando para copiar o
+   el enlace de instalación. Se repite en silencio en cada arranque y sigue disponible
+   en la barra lateral.
+2. **Crear un proyecto:** botón **+** de la barra lateral → **New project**. Ejecuta
    `hyperframes init` con nombre, ubicación, formato (horizontal, vertical o cuadrado;
    1080p, 1440p o 4K), plantilla de ejemplo y opciones (Tailwind, *skills* para agentes,
-   arrancar el preview al terminar).
-2. **Añadir un proyecto existente:** icono de carpeta de la barra lateral → selector de carpetas nativo.
+   arrancar el preview al terminar). También puede **empezar desde un vídeo o un audio**
+   (`--video` / `--audio`), con lienzo de la misma forma que el clip y transcripción
+   opcional con whisper. Mientras se crea, se ve el progreso.
+3. **Arrastrar y soltar** sobre la ventana:
+   - carpetas de proyecto: se añaden;
+   - carpeta vacía: el proyecto se crea dentro (como `init .`);
+   - otra carpeta: se usa como ubicación;
+   - vídeo o audio: el proyecto empieza desde ese archivo.
+4. **Añadir un proyecto existente:** icono de carpeta de la barra lateral → selector de carpetas nativo.
    Se puede renombrar (doble clic), abrir en Finder/Explorador o quitar de la lista
    (los archivos del disco no se tocan nunca).
-3. **Preview:** *Start Preview* lanza `hyperframes preview` en la carpeta del proyecto.
+5. **Open in…:** abre el proyecto en VS Code, Cursor, Windsurf, Zed, la terminal o
+   **Claude Code** (abre una terminal en la carpeta y arranca `claude`). Solo aparecen
+   las apps instaladas y el botón recuerda la última elegida.
+6. **Preview:** *Start Preview* lanza `hyperframes preview` en la carpeta del proyecto.
    Cuando aparece la URL de Studio se activan **Open in Browser** y **Copy URL**.
    El puerto preferido se edita en la cabecera (por defecto 3002; si está ocupado, la
    CLI salta sola al siguiente libre).
-4. **Check:** *Run Check* muestra **Passed / Failed** según el código de salida.
-5. **Render:** elige calidad (`draft`, `looks`, `delivery`) y formato (`mp4`, `webm`,
+7. **Check:** *Run Check* muestra **Passed / Failed** según el código de salida.
+8. **Render:** elige calidad (`draft`, `looks`, `delivery`) y formato (`mp4`, `webm`,
    `mov`, `gif`). Hay barra de progreso con etapa, **Cancel Render**, y **Reveal Output**
    al terminar. El archivo se guarda en `<proyecto>/renders/<carpeta>_<fecha>_<hora>.<ext>`.
-6. **Consola de logs:** pestañas *All / Preview / Check / Render / Errors*, búsqueda con
+9. **Consola de logs:** pestañas *All / Preview / Check / Render / Errors*, búsqueda con
    resaltado, auto-scroll (se desactiva solo al subir) y botón de limpiar. Guarda
    como máximo 2.000 líneas por proyecto y canal.
-7. **Procesos huérfanos:** el badge ámbar de la barra lateral cuenta procesos
+10. **Procesos huérfanos:** el badge ámbar de la barra lateral cuenta procesos
    `hyperframes` que la app no lanzó. El panel permite **Kill** o **Kill All Orphans**.
-8. **Tray / barra de menús:** el icono indica si hay un preview corriendo. El menú
+11. **Tray / barra de menús:** el icono indica si hay un preview corriendo. El menú
    ofrece estado, *Start/Stop Preview* del proyecto activo, *Open Preview URL*,
    *Show Window* y *Quit & Stop All*.
-9. **Settings** (`⌘,` / `Ctrl+,`): ruta manual del binario `hyperframes`, carpeta
+12. **Settings** (`⌘,` / `Ctrl+,`): ruta manual del binario `hyperframes`, carpeta
    de Node opcional, fallback a npx, abrir el navegador al arrancar el preview,
    seguir en el tray al cerrar la ventana, y **Test CLI** (muestra binario, versión,
    Node y avisos).
@@ -236,19 +251,23 @@ siguientes tardan unos 2 s en vez de unos 9 s). La app lo muestra aparte como
 src-tauri/src/
   lib.rs              Setup de Tauri, plugins, estado, hooks de salida y señales
   commands.rs         Superficie IPC (comandos invocables desde el frontend)
+  cli_job.rs          Ejecuciones puntuales de la CLI (límite de tiempo, cierre del árbol, progreso por líneas)
+  doctor.rs           Comprobación del sistema (`doctor --json`, `browser ensure`)
+  launcher.rs         «Open in…»: detección y apertura de editores, terminales y Claude Code
   models.rs           DTOs compartidos y errores tipados ({ kind, message })
   env_resolver.rs     Resolución del PATH y del binario hyperframes
   storage.rs          Persistencia atómica en JSON (proyectos y ajustes)
   process_manager.rs  Ciclo de vida de preview/check/render, logs y URL
   process_tree.rs     Inspección y cierre del árbol de procesos (multiplataforma)
   orphan_scanner.rs   Detección y cierre de procesos hyperframes externos
-  project_creator.rs  Creación de proyectos con `hyperframes init` (validación, límite de tiempo, limpieza)
+  project_creator.rs  `hyperframes init`: validación, vídeo/audio, carpetas vacías, limpieza si falla
   tray.rs             Icono y menú del tray / barra de menús
 src/
   services/tauri.ts   Wrappers IPC tipados y listeners de eventos
   types/index.ts      Interfaces TS que reflejan los DTOs de Rust
-  hooks/              useProjects, useProcessEvents, useOrphans, useToasts
-  components/         Sidebar, ControlBar, LogConsole, OrphanPanel, SettingsModal, …
+  hooks/              useProjects, useProcessEvents, useOrphans, useToasts, useSystemCheck, useFileDrop
+  components/         Sidebar, ControlBar, LogConsole, OrphanPanel, SettingsModal, NewProjectModal,
+                      SystemCheckModal, OpenWithButton, DropOverlay, …
 docs/manual/          Manual de uso (Markdown + capturas)
 scripts/manual-screenshots/  Genera las capturas del manual (backend simulado + Chrome headless)
 ```

@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, FolderOpen, FolderPlus, Plus } from "lucide-react";
 import { ControlBar } from "./components/ControlBar";
+import { DropOverlay } from "./components/DropOverlay";
 import { LogConsole } from "./components/LogConsole";
-import { NewProjectModal } from "./components/NewProjectModal";
+import { NewProjectModal, type NewProjectInitial } from "./components/NewProjectModal";
+import { OpenWithButton } from "./components/OpenWithButton";
 import { OrphanPanel } from "./components/OrphanPanel";
 import { Sidebar } from "./components/Sidebar";
 import { SettingsModal } from "./components/SettingsModal";
+import { SystemCheckModal } from "./components/SystemCheckModal";
 import { Toaster } from "./components/Toaster";
 import {
   aggregateStatus,
@@ -14,14 +17,18 @@ import {
   useProjectLogs,
   useProjectProcesses,
 } from "./hooks/useProcessEvents";
+import { useFileDrop } from "./hooks/useFileDrop";
 import { useOrphans } from "./hooks/useOrphans";
+import { summary, useStartupSystemCheck, useSystemCheck } from "./hooks/useSystemCheck";
 import { pushToast } from "./hooks/useToasts";
 import { onAppError } from "./services/tauri";
 import { useProjects } from "./hooks/useProjects";
-import type { ProcessStatus, ProjectView } from "./types";
+import type { DroppedItem, ProcessStatus, ProjectView } from "./types";
 
 /** Default port of `hyperframes preview` (from `hyperframes preview --help`). */
 const DEFAULT_PREVIEW_PORT = 3002;
+/** Set once the System check has been shown (it opens by itself on first launch). */
+const SYSTEM_CHECK_SEEN_KEY = "hfc.systemCheckSeen";
 
 function App() {
   useProcessEvents();
@@ -30,7 +37,45 @@ function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [orphansOpen, setOrphansOpen] = useState(false);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [newProjectInitial, setNewProjectInitial] = useState<NewProjectInitial | null>(null);
+  const [systemCheckOpen, setSystemCheckOpen] = useState(
+    () => window.localStorage.getItem(SYSTEM_CHECK_SEEN_KEY) === null,
+  );
   const orphans = useOrphans(orphansOpen);
+  useStartupSystemCheck();
+  const systemCheck = useSystemCheck();
+
+  const openNewProject = (initial: NewProjectInitial | null = null) => {
+    setNewProjectInitial(initial);
+    setNewProjectOpen(true);
+  };
+
+  const closeSystemCheck = () => {
+    window.localStorage.setItem(SYSTEM_CHECK_SEEN_KEY, "1");
+    setSystemCheckOpen(false);
+  };
+
+  // Drag & drop: projects are added; an empty folder, a folder or a media file
+  // opens New project filled in (or updates the form that is already open).
+  const handleDrop = (items: DroppedItem[]) => {
+    const dropped = items.filter((item) => item.kind === "project");
+    if (dropped.length > 0) {
+      void projects.addProjectPaths(dropped.map((item) => item.path));
+      return;
+    }
+    const item = items.find((candidate) => candidate.kind !== "other");
+    const nonce = Date.now();
+    if (!item) {
+      pushToast("info", "Nothing to do with that", "Drop a project folder, an empty folder, or a video or audio file.");
+    } else if (item.kind === "emptyFolder" && item.parent) {
+      openNewProject({ nonce, emptyFolder: { parentDir: item.parent, name: item.name } });
+    } else if (item.kind === "folder") {
+      openNewProject({ nonce, parentDir: item.path });
+    } else if (item.kind === "video" || item.kind === "audio") {
+      openNewProject({ nonce, media: item.path });
+    }
+  };
+  const dragItems = useFileDrop(handleDrop);
 
   // Errors from native actions (tray menu) surface as toasts.
   useEffect(() => {
@@ -75,7 +120,7 @@ function App() {
         loading={projects.loading}
         onSelect={(id) => void projects.selectProject(id)}
         onAdd={() => void projects.addProjectFromPicker()}
-        onCreate={() => setNewProjectOpen(true)}
+        onCreate={() => openNewProject()}
         onRename={projects.renameProject}
         onRemove={(id) => void projects.removeProject(id)}
         onReveal={(id) => void projects.revealProject(id)}
@@ -83,6 +128,8 @@ function App() {
         orphanCount={orphans.activeCount}
         helperCount={orphans.orphans.length - orphans.activeCount}
         onOpenOrphans={() => setOrphansOpen(true)}
+        systemStatus={summary(systemCheck.state)}
+        onOpenSystemCheck={() => setSystemCheckOpen(true)}
       />
 
       <main className="flex min-w-0 flex-1 flex-col">
@@ -96,7 +143,7 @@ function App() {
           <EmptyWorkspace
             loading={projects.loading}
             onAdd={() => void projects.addProjectFromPicker()}
-            onCreate={() => setNewProjectOpen(true)}
+            onCreate={() => openNewProject()}
           />
         )}
       </main>
@@ -107,6 +154,15 @@ function App() {
         onClose={() => setNewProjectOpen(false)}
         projects={projects.projects}
         onCreate={projects.createProject}
+        initial={newProjectInitial}
+      />
+      <SystemCheckModal
+        open={systemCheckOpen}
+        onClose={closeSystemCheck}
+        onOpenSettings={() => {
+          closeSystemCheck();
+          setSettingsOpen(true);
+        }}
       />
       <OrphanPanel
         open={orphansOpen}
@@ -114,6 +170,7 @@ function App() {
         orphans={orphans}
         projects={projects.projects}
       />
+      <DropOverlay items={dragItems} />
       <Toaster />
     </div>
   );
@@ -124,6 +181,9 @@ function EmptyWorkspace({ loading, onAdd, onCreate }: { loading: boolean; onAdd:
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
       <p className="text-sm text-zinc-400">Create a new HyperFrames project, or add one you already have.</p>
+      <p className="-mt-1 text-xs text-zinc-600">
+        You can also drop a project folder, an empty folder, or a video or audio file on the window.
+      </p>
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -170,7 +230,10 @@ function ProjectWorkspace({
             <span className="truncate">{project.path}</span>
           </button>
         </div>
-        <PortField key={project.id} value={project.preferredPort} onSave={onSetPort} />
+        <div className="flex shrink-0 items-center gap-3">
+          <OpenWithButton projectId={project.id} disabled={!project.exists} />
+          <PortField key={project.id} value={project.preferredPort} onSave={onSetPort} />
+        </div>
       </header>
 
       {!project.exists && (

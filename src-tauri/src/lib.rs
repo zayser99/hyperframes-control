@@ -4,8 +4,11 @@
 //! guarantee no managed `hyperframes` process outlives the app. Domain logic lives
 //! in the sibling modules.
 
+mod cli_job;
 mod commands;
+mod doctor;
 mod env_resolver;
+mod launcher;
 mod models;
 mod orphan_scanner;
 mod process_manager;
@@ -78,6 +81,11 @@ pub fn run() {
             commands::touch_project,
             commands::remove_project,
             commands::reveal_project,
+            commands::inspect_paths,
+            commands::list_open_targets,
+            commands::open_project_in,
+            commands::run_doctor,
+            commands::ensure_browser,
             commands::list_processes,
             commands::start_preview,
             commands::stop_process,

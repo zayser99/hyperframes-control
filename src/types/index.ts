@@ -56,11 +56,56 @@ export type ProjectResolution =
 export interface CreateProjectRequest {
   parentDir: string;
   name: string;
-  resolution: ProjectResolution;
+  /** null = the CLI default: a video's own shape, else the template's (1920×1080). */
+  resolution: ProjectResolution | null;
   /** Registry example; null or "blank" = the blank starter. */
   example: string | null;
+  /** Absolute path of a video (`--video`) or audio file (`--audio`); excludes `example`. */
+  media: string | null;
+  /** Transcribe the media's speech with whisper (~1 GB download the first time). */
+  transcribe: boolean;
+  /** Transcription language (`en`, `es`, …); null = detect. */
+  language: string | null;
   tailwind: boolean;
   installSkills: boolean;
+}
+
+/** Mirrors `DroppedKind` in models.rs. */
+export type DroppedKind = "project" | "emptyFolder" | "folder" | "video" | "audio" | "other";
+
+export interface DroppedItem {
+  path: string;
+  name: string;
+  parent: string | null;
+  kind: DroppedKind;
+}
+
+/** One line of `hyperframes doctor --json`. */
+export interface DoctorCheck {
+  name: string;
+  ok: boolean;
+  detail: string;
+  /** How to fix it: a command, a URL or a sentence. */
+  hint: string | null;
+  /** Not needed to preview, check or render. */
+  optional: boolean;
+}
+
+export interface DoctorReport {
+  /** Every required check passed. */
+  ok: boolean;
+  platform: string;
+  arch: string;
+  checks: DoctorCheck[];
+  durationMs: number;
+}
+
+export type OpenTargetKind = "files" | "editor" | "terminal" | "agent";
+
+export interface OpenTarget {
+  id: string;
+  label: string;
+  kind: OpenTargetKind;
 }
 
 export interface AppSettings {

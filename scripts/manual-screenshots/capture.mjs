@@ -37,6 +37,13 @@ const SCENES = [
   "settings",
   "new-project",
   "new-project-error",
+  "new-project-video",
+  "new-project-progress",
+  "new-project-folder",
+  "drop-video",
+  "open-with",
+  "system-check",
+  "system-check-issues",
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

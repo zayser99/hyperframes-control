@@ -479,13 +479,99 @@ pub struct CreateProjectRequest {
     /// Project and folder name.
     pub name: String,
     /// `--resolution` preset (landscape, portrait, square, …-4k, …-1440p).
-    pub resolution: String,
+    /// `None` = the CLI's default: a video's own shape, else the template's.
+    pub resolution: Option<String>,
     /// `--example`; `None` or "blank" = the CLI's blank starter (works offline).
     pub example: Option<String>,
+    /// Absolute path of a video (`--video`) or audio file (`--audio`) to start
+    /// from. Excludes `example`.
+    #[serde(default)]
+    pub media: Option<String>,
+    /// Transcribe the media's speech with whisper (otherwise `--skip-transcribe`).
+    #[serde(default)]
+    pub transcribe: bool,
+    /// `--language` for the transcription (`en`, `es`, …); `None` = detect.
+    #[serde(default)]
+    pub language: Option<String>,
     /// `--tailwind`.
     pub tailwind: bool,
     /// Let init install the HyperFrames AI skills globally (otherwise `--skip-skills`).
     pub install_skills: bool,
+}
+
+/// What a path dropped on the window is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DroppedKind {
+    /// A folder with `index.html` or `hyperframes.json`.
+    Project,
+    /// An empty folder (OS junk files aside): a project can be created in it.
+    EmptyFolder,
+    /// Any other folder: a project can be created inside it.
+    Folder,
+    /// A video `init --video` accepts.
+    Video,
+    /// An audio file `init --audio` accepts.
+    Audio,
+    Other,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DroppedItem {
+    pub path: String,
+    /// Last path component.
+    pub name: String,
+    /// Containing folder.
+    pub parent: Option<String>,
+    pub kind: DroppedKind,
+}
+
+/// One line of `hyperframes doctor --json`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DoctorCheck {
+    pub name: String,
+    pub ok: bool,
+    #[serde(default)]
+    pub detail: String,
+    /// How to fix it: a command, a URL or a sentence.
+    #[serde(default)]
+    pub hint: Option<String>,
+    /// Not needed to preview, check or render.
+    #[serde(default)]
+    pub optional: bool,
+}
+
+/// Result of the system check.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DoctorReport {
+    /// Every required check passed.
+    pub ok: bool,
+    pub platform: String,
+    pub arch: String,
+    pub checks: Vec<DoctorCheck>,
+    pub duration_ms: u64,
+}
+
+/// Where a project can be opened ("Open with…").
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenTarget {
+    /// Stable id passed back to `open_project_in`.
+    pub id: String,
+    pub label: String,
+    pub kind: OpenTargetKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OpenTargetKind {
+    Files,
+    Editor,
+    Terminal,
+    Agent,
 }
 
 /// Current UNIX time in milliseconds (0 if the clock is before the epoch).

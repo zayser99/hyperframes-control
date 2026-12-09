@@ -7,6 +7,7 @@ import {
   Pencil,
   Plus,
   Settings,
+  ShieldCheck,
   Trash2,
 } from "lucide-react";
 import type { ProcessStatus, ProjectView } from "../types";
@@ -31,6 +32,9 @@ interface SidebarProps {
   /** Self-terminating helper processes (shown, but not alarming). */
   helperCount: number;
   onOpenOrphans: () => void;
+  /** System check state for the footer entry's dot. */
+  systemStatus: "ok" | "issues" | "checking" | "unknown";
+  onOpenSystemCheck: () => void;
 }
 
 export function Sidebar({
@@ -48,6 +52,8 @@ export function Sidebar({
   orphanCount,
   helperCount,
   onOpenOrphans,
+  systemStatus,
+  onOpenSystemCheck,
 }: SidebarProps) {
   return (
     <aside className="flex h-full w-64 shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-900/40">
@@ -120,6 +126,21 @@ export function Sidebar({
       </nav>
 
       <footer className="space-y-0.5 border-t border-zinc-800/80 p-2">
+        <button
+          type="button"
+          onClick={onOpenSystemCheck}
+          title="Node.js, FFmpeg, Chrome… (hyperframes doctor)"
+          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+        >
+          <ShieldCheck className={`size-4 ${systemStatus === "issues" ? "text-amber-400" : ""}`} /> System check
+          {systemStatus === "issues" ? (
+            <span className="ml-auto rounded-full bg-amber-500/20 px-1.5 text-xs font-medium text-amber-300">Fix</span>
+          ) : systemStatus === "ok" ? (
+            <span className="ml-auto size-1.5 rounded-full bg-emerald-500" title="Everything is installed" />
+          ) : systemStatus === "checking" ? (
+            <span className="ml-auto size-1.5 animate-pulse rounded-full bg-zinc-500" title="Checking…" />
+          ) : null}
+        </button>
         <button
           type="button"
           onClick={onOpenOrphans}

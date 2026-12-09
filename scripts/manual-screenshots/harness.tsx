@@ -8,16 +8,20 @@
 
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { mockIPC } from "@tauri-apps/api/mocks";
+import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
 import App from "../../src/App";
 import "../../src/index.css";
 import type {
   AppSettings,
   CliTestResult,
+  DoctorCheck,
+  DoctorReport,
+  DroppedItem,
   EnvironmentInfo,
   LogLine,
   LogStream,
+  OpenTarget,
   OrphanProcess,
   ProcessKind,
   ProcessSnapshot,
@@ -165,6 +169,92 @@ const RENDER_AT_47 = FIX.render.slice(0, FIX.render.findIndex((l) => l.text.incl
 // Scenes
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// System check, Open with, drag & drop
+// ---------------------------------------------------------------------------
+
+function check(name: string, ok: boolean, detail: string, extra: Partial<DoctorCheck> = {}): DoctorCheck {
+  return { name, ok, detail, hint: null, optional: false, ...extra };
+}
+
+const CHROME_PENDING = check(
+  "Chrome",
+  true,
+  "Not downloaded yet: render downloads chrome-headless-shell 158.0.8127.107 first.",
+  { hint: "Run: npx hyperframes browser ensure" },
+);
+
+const DOCTOR_COMMON: DoctorCheck[] = [
+  check("Version", true, "0.10.25 (latest)", { optional: true }),
+  check("CLI binary", true, "npx / bunx (temporary cache)"),
+  check("CPU", true, "10 cores · Apple M4 @ 2400MHz"),
+  check("Memory", true, "16.0 GB total · 6.0 GB available"),
+  check("Disk", true, "50.0 GB free"),
+  check("Archive extractor", true, "unzip"),
+  check("whisper-cpp", false, "Not found (optional — needed for transcription)", {
+    hint: "brew install whisper-cpp",
+    optional: true,
+  }),
+  check("TTS (Kokoro)", false, "Not installed (optional — local voice fallback)", {
+    hint: "pip install kokoro-onnx soundfile",
+    optional: true,
+  }),
+  check("Docker", false, "Not found", { hint: "https://docs.docker.com/get-docker/", optional: true }),
+];
+
+const DOCTOR_OK: DoctorReport = {
+  ok: true,
+  platform: "darwin",
+  arch: "arm64",
+  durationMs: 940,
+  checks: [
+    check("Node.js", true, "v24.11.0 (darwin arm64)"),
+    check("FFmpeg", true, "ffmpeg 8.0.1 at /opt/homebrew/bin/ffmpeg"),
+    check("FFprobe", true, "ffprobe 8.0.1 at /opt/homebrew/bin/ffprobe"),
+    CHROME_PENDING,
+    ...DOCTOR_COMMON,
+  ],
+};
+
+const DOCTOR_ISSUES: DoctorReport = {
+  ...DOCTOR_OK,
+  ok: false,
+  checks: [
+    check("Node.js", true, "v24.11.0 (darwin arm64)"),
+    check("FFmpeg", false, "Not found", { hint: "brew install ffmpeg" }),
+    check("FFprobe", false, "Not found", { hint: "brew install ffmpeg" }),
+    CHROME_PENDING,
+    ...DOCTOR_COMMON,
+  ],
+};
+
+const OPEN_TARGETS: OpenTarget[] = [
+  { id: "files", label: "Finder", kind: "files" },
+  { id: "vscode", label: "VS Code", kind: "editor" },
+  { id: "cursor", label: "Cursor", kind: "editor" },
+  { id: "terminal", label: "Terminal", kind: "terminal" },
+  { id: "claude", label: "Claude Code", kind: "agent" },
+];
+
+const DROPPED: Record<string, DroppedItem> = {
+  "/Users/demo/Movies/interview.mp4": {
+    path: "/Users/demo/Movies/interview.mp4",
+    name: "interview.mp4",
+    parent: "/Users/demo/Movies",
+    kind: "video",
+  },
+  "/Users/demo/Videos/teaser": {
+    path: "/Users/demo/Videos/teaser",
+    name: "teaser",
+    parent: "/Users/demo/Videos",
+    kind: "emptyFolder",
+  },
+};
+
+function dragEvent(type: "enter" | "drop", path: string) {
+  return emit(`tauri://drag-${type}`, { paths: [path], position: { x: 600, y: 390 } });
+}
+
 interface Scene {
   projects: ProjectView[];
   activeProjectId: string | null;
@@ -173,6 +263,12 @@ interface Scene {
   orphans: OrphanProcess[];
   /** When set, `create_project` fails with this backend error. */
   createError?: string;
+  /** `create_project` never finishes and reports this progress line. */
+  createProgress?: string;
+  /** `run_doctor` result (default: everything installed). */
+  doctor?: DoctorReport;
+  /** Fresh install: the System check opens by itself. */
+  firstLaunch?: boolean;
   /** UI steps after the first render (clicks, typing). */
   act?: () => Promise<void>;
 }
@@ -366,6 +462,69 @@ const SCENES: Record<string, Scene> = {
     },
   },
 
+  "system-check": {
+    ...base,
+    projects: [],
+    activeProjectId: null,
+    firstLaunch: true,
+  },
+
+  "system-check-issues": {
+    ...base,
+    doctor: DOCTOR_ISSUES,
+    act: async () => {
+      await sleep(200);
+      await clickButton("System check");
+    },
+  },
+
+  "open-with": {
+    ...base,
+    act: async () => {
+      (await waitFor(() => document.querySelector<HTMLButtonElement>('button[title="Open with…"]'))).click();
+    },
+  },
+
+  "drop-video": {
+    ...base,
+    act: () => dragEvent("enter", "/Users/demo/Movies/interview.mp4"),
+  },
+
+  "new-project-video": {
+    ...base,
+    act: async () => {
+      await dragEvent("drop", "/Users/demo/Movies/interview.mp4");
+      await waitFor(() => findButton("Create project"));
+      await sleep(100);
+      await clickText("Transcribe the speech");
+      const language = await waitFor(() => document.querySelector<HTMLSelectElement>("form label select"));
+      setSelect(language, "es");
+      await sleep(50);
+      const body = document.querySelector<HTMLElement>("form .overflow-y-auto");
+      if (body) body.scrollTop = body.scrollHeight;
+    },
+  },
+
+  "new-project-progress": {
+    ...base,
+    createProgress: "Transcribing...",
+    act: async () => {
+      await dragEvent("drop", "/Users/demo/Movies/interview.mp4");
+      await waitFor(() => findButton("Create project"));
+      await sleep(100);
+      await clickText("Transcribe the speech");
+      await clickButton("Create project");
+    },
+  },
+
+  "new-project-folder": {
+    ...base,
+    act: async () => {
+      await dragEvent("drop", "/Users/demo/Videos/teaser");
+      await waitFor(() => findButton("Create project"));
+    },
+  },
+
   settings: {
     ...base,
     act: async () => {
@@ -441,6 +600,20 @@ async function fillNewProject(name: string, shape: string, example: string, cust
   await sleep(100);
 }
 
+function clickText(text: string) {
+  const el = Array.from(document.querySelectorAll<HTMLElement>("label span, button span, span")).find(
+    (node) => node.textContent === text,
+  );
+  if (!el) throw new Error(`no element with text "${text}"`);
+  el.click();
+  return sleep(80);
+}
+
+function setSelect(select: HTMLSelectElement, value: string) {
+  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(select, value);
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
 function setRenderPrefs(quality: string, format: string) {
   window.localStorage.setItem("hfc.renderOptions", JSON.stringify({ quality, format }));
 }
@@ -455,6 +628,10 @@ if (!scene) throw new Error(`unknown scene "${sceneName}"; known: ${Object.keys(
 
 // Render prefs are read on mount, so they must be in place before the first render.
 window.localStorage.removeItem("hfc.renderOptions");
+window.localStorage.removeItem("hfc.newProject");
+window.localStorage.removeItem("hfc.openWith");
+if (scene.firstLaunch) window.localStorage.removeItem("hfc.systemCheckSeen");
+else window.localStorage.setItem("hfc.systemCheckSeen", "1");
 if (["render-progress", "render-done", "log-search"].includes(sceneName)) setRenderPrefs("draft", "mp4");
 
 let settings: AppSettings = { ...SETTINGS, activeProjectId: scene.activeProjectId };
@@ -486,13 +663,27 @@ mockIPC(
       case "test_cli":
         return TEST_RESULT;
       case "create_project":
+        if (scene.createProgress) {
+          const line = scene.createProgress;
+          setTimeout(() => void emit("create-project-progress", line), 150);
+          return new Promise(() => {}); // still running
+        }
         return Promise.reject({ kind: "process", message: scene.createError ?? "not available in screenshots" });
+      case "run_doctor":
+        return scene.doctor ?? DOCTOR_OK;
+      case "list_open_targets":
+        return OPEN_TARGETS;
+      case "inspect_paths":
+        return (args.paths as string[]).map(
+          (path) => DROPPED[path] ?? { path, name: path.split("/").pop() ?? path, parent: null, kind: "other" },
+        );
       default:
         return null; // dialogs, opener, start/stop: no-ops in screenshots
     }
   },
   { shouldMockEvents: true },
 );
+mockWindows("main"); // getCurrentWebview() (drag & drop) needs window metadata
 
 async function run() {
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(

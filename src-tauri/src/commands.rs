@@ -3,19 +3,23 @@
 //! Commands stay thin: they pull managed state, delegate to the domain modules and
 //! return typed `AppResult` values that serialize as `{ kind, message }` on error.
 
+use crate::cli_job::LineSink;
+use crate::doctor;
 use crate::env_resolver::{self, EnvResolver};
+use crate::launcher;
 use crate::models::{
-    AppError, AppResult, AppSettings, CliResolution, CliTestResult, CreateProjectRequest,
-    EnvironmentInfo, OrphanKillReport, OrphanProcess, OrphanTarget, ProcessKind, ProcessSnapshot, ProjectView,
-    RenderOptions,
+    AppError, AppResult, AppSettings, CliResolution, CliTestResult, CreateProjectRequest, DoctorReport,
+    DroppedItem, EnvironmentInfo, OpenTarget, OrphanKillReport, OrphanProcess, OrphanTarget, ProcessKind,
+    ProcessSnapshot, ProjectView, RenderOptions,
 };
 use crate::orphan_scanner;
 use crate::project_creator;
 use crate::process_manager::{self, ProcessManager, StartRequest};
 use crate::storage::Storage;
 use crate::tray;
-use std::path::PathBuf;
-use tauri::{AppHandle, State};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_opener::OpenerExt;
 
 // ---------------------------------------------------------------------------
@@ -45,6 +49,41 @@ pub async fn test_cli(
     let settings = storage.settings();
     let entries = env.effective_path(&settings).await;
     Ok(env_resolver::test_cli(&entries, &settings).await)
+}
+
+// ---------------------------------------------------------------------------
+// System check
+// ---------------------------------------------------------------------------
+
+/// Output lines of `hyperframes init` while a project is being created.
+pub const EVENT_CREATE_PROGRESS: &str = "create-project-progress";
+/// Output lines of `hyperframes browser ensure`.
+pub const EVENT_SETUP_PROGRESS: &str = "setup-progress";
+
+/// Forwards CLI output lines to the frontend as `event` (payload: the line).
+fn progress_sink(app: &AppHandle, event: &'static str) -> LineSink {
+    let app = app.clone();
+    Arc::new(move |line: &str| {
+        let _ = app.emit(event, line);
+    })
+}
+
+/// Runs `hyperframes doctor --json`: Node.js, FFmpeg, Chrome, disk…
+#[tauri::command]
+pub async fn run_doctor(env: State<'_, EnvResolver>, storage: State<'_, Storage>) -> AppResult<DoctorReport> {
+    let (_, path_entries, cli) = prepare_cli(&env, &storage).await?;
+    doctor::run(&cli, &path_entries).await
+}
+
+/// Runs `hyperframes browser ensure`, streaming its output as `setup-progress`.
+#[tauri::command]
+pub async fn ensure_browser(
+    app: AppHandle,
+    env: State<'_, EnvResolver>,
+    storage: State<'_, Storage>,
+) -> AppResult<String> {
+    let (_, path_entries, cli) = prepare_cli(&env, &storage).await?;
+    doctor::ensure_browser(&cli, &path_entries, Some(progress_sink(&app, EVENT_SETUP_PROGRESS))).await
 }
 
 // ---------------------------------------------------------------------------
@@ -102,7 +141,8 @@ pub async fn create_project(
 ) -> AppResult<ProjectView> {
     let prepared = project_creator::prepare(&request)?;
     let (_, path_entries, cli) = prepare_cli(&env, &storage).await?;
-    project_creator::run(&prepared, &cli, &path_entries).await?;
+    let progress = progress_sink(&app, EVENT_CREATE_PROGRESS);
+    project_creator::run(&prepared, &cli, &path_entries, Some(progress)).await?;
     let project = storage.add_project(&prepared.target.to_string_lossy())?;
     storage.set_active_project(Some(project.project.id.clone()))?;
     let project = storage.touch_project(&project.project.id)?;
@@ -169,6 +209,42 @@ pub fn reveal_project(id: String, app: AppHandle, storage: State<'_, Storage>) -
     app.opener()
         .open_path(&project.path, None::<&str>)
         .map_err(|err| AppError::Io(err.to_string()))
+}
+
+/// Classifies paths dropped on the window (projects, folders, media files).
+#[tauri::command]
+pub fn inspect_paths(paths: Vec<String>) -> Vec<DroppedItem> {
+    paths.iter().map(|path| project_creator::classify(path)).collect()
+}
+
+/// The apps a project can be opened with, file manager first.
+#[tauri::command]
+pub async fn list_open_targets(
+    env: State<'_, EnvResolver>,
+    storage: State<'_, Storage>,
+) -> AppResult<Vec<OpenTarget>> {
+    let entries = env.effective_path(&storage.settings()).await;
+    Ok(launcher::available(&entries))
+}
+
+/// Opens the project folder in a file manager, editor, terminal or Claude Code.
+#[tauri::command]
+pub async fn open_project_in(
+    id: String,
+    target: String,
+    app: AppHandle,
+    env: State<'_, EnvResolver>,
+    storage: State<'_, Storage>,
+) -> AppResult<()> {
+    if target == launcher::FILES_TARGET {
+        return reveal_project(id, app, storage);
+    }
+    let project = storage.project(&id)?;
+    let entries = env.effective_path(&storage.settings()).await;
+    launcher::open(&target, Path::new(&project.path), &entries).await?;
+    let _ = storage.touch_project(&id);
+    tray::request_refresh(&app);
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------

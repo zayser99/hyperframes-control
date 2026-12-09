@@ -11,6 +11,8 @@ export interface UseProjects {
   loading: boolean;
   selectProject: (id: string) => Promise<void>;
   addProjectFromPicker: () => Promise<void>;
+  /** Adds existing project folders (drag & drop) and selects the last one. */
+  addProjectPaths: (paths: string[]) => Promise<void>;
   /** Scaffolds a project with `hyperframes init`; throws the backend error on failure. */
   createProject: (request: CreateProjectRequest) => Promise<ProjectView>;
   renameProject: (id: string, name: string) => Promise<boolean>;
@@ -72,27 +74,39 @@ export function useProjects(): UseProjects {
     return project;
   }, []);
 
-  const addProjectFromPicker = useCallback(async () => {
+  /** Adds existing project folders (picker or drag & drop) and selects the last one. */
+  const addProjectPaths = useCallback(async (paths: string[]) => {
     try {
-      const path = await pickDirectory("Add HyperFrames project");
-      if (!path) return;
-      const project = await api.addProject(path);
-      setProjects((list) => upsert(list, project));
-      setActiveId(project.id);
-      await api.touchProject(project.id);
-      if (!project.looksLikeProject) {
+      const added: ProjectView[] = [];
+      for (const path of paths) {
+        const project = await api.addProject(path);
+        added.push(project);
+        setProjects((list) => upsert(list, project));
+      }
+      const last = added[added.length - 1];
+      if (!last) return;
+      setActiveId(last.id);
+      await api.touchProject(last.id);
+      if (added.length > 1) {
+        pushToast("success", `Added ${added.length} projects`);
+      } else if (!last.looksLikeProject) {
         pushToast(
           "info",
           "Folder added",
           "No index.html or hyperframes.json found: this may not be a HyperFrames project.",
         );
       } else {
-        pushToast("success", `Added ${project.name}`);
+        pushToast("success", `Added ${last.name}`);
       }
     } catch (error) {
       toastError("Could not add project", error);
     }
   }, []);
+
+  const addProjectFromPicker = useCallback(async () => {
+    const path = await pickDirectory("Add HyperFrames project").catch(() => null);
+    if (path) await addProjectPaths([path]);
+  }, [addProjectPaths]);
 
   const renameProject = useCallback(async (id: string, name: string) => {
     try {
@@ -157,6 +171,7 @@ export function useProjects(): UseProjects {
     loading,
     selectProject,
     addProjectFromPicker,
+    addProjectPaths,
     createProject,
     renameProject,
     removeProject,

@@ -9,11 +9,14 @@ import type {
   AppSettings,
   CliTestResult,
   CreateProjectRequest,
+  DoctorReport,
+  DroppedItem,
   EnvironmentInfo,
   LogLine,
   OrphanKillReport,
   OrphanProcess,
   OrphanTarget,
+  OpenTarget,
   ProcessKind,
   ProcessSnapshot,
   ProjectView,
@@ -53,6 +56,10 @@ export const api = {
   getEnvironmentInfo: (refresh = false) =>
     invoke<EnvironmentInfo>("get_environment_info", { refresh }),
   testCli: () => invoke<CliTestResult>("test_cli"),
+  /** `hyperframes doctor --json`. */
+  runDoctor: () => invoke<DoctorReport>("run_doctor"),
+  /** `hyperframes browser ensure`; progress arrives as `setup-progress`. */
+  ensureBrowser: () => invoke<string>("ensure_browser"),
 
   // -- Settings ------------------------------------------------------------
   getSettings: () => invoke<AppSettings>("get_settings"),
@@ -72,6 +79,10 @@ export const api = {
   touchProject: (id: string) => invoke<ProjectView>("touch_project", { id }),
   removeProject: (id: string) => invoke<void>("remove_project", { id }),
   revealProject: (id: string) => invoke<void>("reveal_project", { id }),
+  /** Classifies paths dropped on the window. */
+  inspectPaths: (paths: string[]) => invoke<DroppedItem[]>("inspect_paths", { paths }),
+  listOpenTargets: () => invoke<OpenTarget[]>("list_open_targets"),
+  openProjectIn: (id: string, target: string) => invoke<void>("open_project_in", { id, target }),
 
   // -- Managed processes -----------------------------------------------------
   listProcesses: () => invoke<ProcessSnapshot[]>("list_processes"),
@@ -101,7 +112,33 @@ export const EVENTS = {
   processStatus: "process-status",
   /** Errors raised by native actions (tray menu), shown as toasts. */
   appError: "app-error",
+  /** Output lines of `hyperframes init` (payload: the line). */
+  createProgress: "create-project-progress",
+  /** Output lines of `hyperframes browser ensure`. */
+  setupProgress: "setup-progress",
 } as const;
+
+export function onCreateProgress(handler: (line: string) => void): Promise<UnlistenFn> {
+  return listen<string>(EVENTS.createProgress, (event) => handler(event.payload));
+}
+
+export function onSetupProgress(handler: (line: string) => void): Promise<UnlistenFn> {
+  return listen<string>(EVENTS.setupProgress, (event) => handler(event.payload));
+}
+
+/** Subscribes for the lifetime of a React effect (handles the async unlisten). */
+export function subscribe(start: () => Promise<UnlistenFn>): () => void {
+  let disposed = false;
+  let unlisten: UnlistenFn | undefined;
+  void start().then((fn) => {
+    if (disposed) fn();
+    else unlisten = fn;
+  });
+  return () => {
+    disposed = true;
+    unlisten?.();
+  };
+}
 
 export function onAppError(handler: (error: { title: string; message: string }) => void): Promise<UnlistenFn> {
   return listen<{ title: string; message: string }>(EVENTS.appError, (event) => handler(event.payload));
@@ -144,6 +181,31 @@ export async function pickDirectory(title: string): Promise<string | null> {
 
 export async function pickFile(title: string): Promise<string | null> {
   const selected = await open({ directory: false, multiple: false, title });
+  return typeof selected === "string" ? selected : null;
+}
+
+/** Formats `hyperframes init --video` / `--audio` accept. */
+export const VIDEO_EXTENSIONS = ["mp4", "webm", "mov"];
+export const AUDIO_EXTENSIONS = ["mp3", "wav", "m4a"];
+
+export function mediaKindOf(path: string): "video" | "audio" | null {
+  const ext = path.split(".").pop()?.toLowerCase() ?? "";
+  if (VIDEO_EXTENSIONS.includes(ext)) return "video";
+  if (AUDIO_EXTENSIONS.includes(ext)) return "audio";
+  return null;
+}
+
+export async function pickMediaFile(): Promise<string | null> {
+  const selected = await open({
+    directory: false,
+    multiple: false,
+    title: "Start from a video or audio file",
+    filters: [
+      { name: "Video or audio", extensions: [...VIDEO_EXTENSIONS, ...AUDIO_EXTENSIONS] },
+      { name: "Video", extensions: VIDEO_EXTENSIONS },
+      { name: "Audio", extensions: AUDIO_EXTENSIONS },
+    ],
+  });
   return typeof selected === "string" ? selected : null;
 }
 
